@@ -1,0 +1,51 @@
+name: Build Quase Sentido iOS
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test original engines and bundles
+        run: node Tests/test.mjs
+      - name: Test all engines on Apple JavaScriptCore
+        run: |
+          set -euo pipefail
+          xcrun swiftc -O Sources/Engine.swift Tests/JavaScriptCoreCheck.swift -framework JavaScriptCore -o /tmp/qs-jscheck
+          /tmp/qs-jscheck "$PWD/Resources"
+      - name: Compile native SwiftUI app
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          APP="Payload/QuaseSentido.app"
+          mkdir -p "$APP"
+          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios17.0 -sdk "$SDK" Sources/*.swift -framework SwiftUI -framework UIKit -framework JavaScriptCore -o "$APP/QuaseSentido"
+          cp Info.plist "$APP/Info.plist"
+          cp Resources/engine-*.js Resources/glossary.json "$APP/"
+          mkdir -p /tmp/qs-assets.xcassets/AppIcon.appiconset
+          printf '{"info":{"author":"xcode","version":1}}' > /tmp/qs-assets.xcassets/Contents.json
+          printf '{"images":[{"filename":"Icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > /tmp/qs-assets.xcassets/AppIcon.appiconset/Contents.json
+          sips -z 1024 1024 Resources/icon-source.png --out /tmp/qs-assets.xcassets/AppIcon.appiconset/Icon.png
+          xcrun actool /tmp/qs-assets.xcassets --compile "$APP" --platform iphoneos --minimum-deployment-target 17.0 --target-device iphone --app-icon AppIcon --output-partial-info-plist /tmp/qs-icon.plist --output-format human-readable-text
+          python3 - "$APP/Info.plist" /tmp/qs-icon.plist <<'PY'
+          import plistlib,sys
+          app,icons=sys.argv[1:]
+          with open(app,'rb') as f: d=plistlib.load(f)
+          with open(icons,'rb') as f: d.update(plistlib.load(f))
+          with open(app,'wb') as f: plistlib.dump(d,f)
+          PY
+          plutil -lint "$APP/Info.plist"
+          file "$APP/QuaseSentido"
+          codesign --force --sign - "$APP"
+          zip -qr QuaseSentido.ipa Payload
+          unzip -t QuaseSentido.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuaseSentido-iOS-IPA
+          path: QuaseSentido.ipa
+          retention-days: 3

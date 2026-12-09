@@ -1,0 +1,1 @@
+{"name":"quase-sentido-ios","private":true,"type":"module","scripts":{"bundle":"node Tests/bundle.mjs","test":"node Tests/test.mjs"},"devDependencies":{"esbuild":"0.28.2"}}

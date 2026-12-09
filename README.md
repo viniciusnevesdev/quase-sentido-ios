@@ -1,0 +1,10 @@
+# Quase Sentido iOS — 0.1.0
+Aplicativo nativo SwiftUI, sem WebView. Motores locais JavaScriptCore, sem IA, serviços ou rede em tempo de uso.
+## Motores e fontes
+10 motores: original, 0.1.0, 0.2.0, 0.3.0, 0.3.1, 0.4.0, 0.5.0, 0.5.1, 0.5.3, 0.5.5. Matriz V0.0.10 enviada e V0.0.16 encontrada no Linux. Engines/origins.json contém hashes dos arquivos importados. Original: extração do gerador puro do HTML, HTML original arquivado no mesmo diretório. Os motores experimentais são copiados sem alterações; o adaptador agrupa três resultados quando a versão não tem gerarVariacoes. Controle de geração por versão; motor histórico original tem estilo/tema próprios e não possui garantias modernas de fidelidade e pontuação. Motor 0.5.5 como padrão. Campos cor, efeito, acabamento protegidos como literais. Nenhuma alteração ao PWA existente.
+## Funcionalidades
+Geração de três opções; seleção de produtos e formatos; editor de catálogo; intensidade/nexo/estilo conforme versão; palavras ou texto-base; termos obrigatórios; até cinco menções; histórico/favoritos; cópia e compartilhamento nativos; avaliação JSON; associações pessoais com importação/exportação compatível com PWA Beta 0.1.5; glossário; armazenamento JSON local com gravação atômica. Histórico de variação separado por motor. Sem importação automática do histórico do PWA (sandbox separado). Nenhum catálogo inventado. A qualidade do humor continua sujeita à avaliação humana.
+## Validação
+npm ci; npm run bundle; npm test. Os arquivos empacotados em Resources são recursos executáveis localmente. Workflow manual testa no Node e no JavaScriptCore macOS antes de compilar SwiftUI com SDK iOS. O IPA ad-hoc precisa de assinatura pelo SideStore e teste no iPhone. O ícone reaproveita o arquivo do PWA, sem criar identidade visual definitiva. Design nativo do sistema, Dynamic Type e claro/escuro.
+## Custos e publicação
+Não publicar o código privado nem iniciar jobs cobrados sem autorização. Repositório independente do PWA.

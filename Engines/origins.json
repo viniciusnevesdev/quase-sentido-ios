@@ -1,0 +1,524 @@
+[
+  {
+    "engine": "0.1.0",
+    "file": "Engines/0.1.0/motor.mjs",
+    "sha256": "2886bba72aeeea02ba7230ddb049f98b4344e7ec36c7b215007f3d128eda75b6",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.2.0",
+    "file": "Engines/0.2.0/motor.mjs",
+    "sha256": "22d199f3b4b25de2543c7ae4defb6137d26771cd231d2acaf3589f11f93c5a08",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/motor.mjs",
+    "sha256": "129cf14eed9011b5fd39aa0c9f5cc24b6bab9f9ccbff05ba594f9a49f5f78838",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.0",
+    "file": "Engines/0.3.0/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/motor.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.3.1",
+    "file": "Engines/0.3.1/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/contextual.mjs",
+    "sha256": "6e970be87bdfeb1690eb2c2555cc0355f2592f29c15326c67d756266f8ad9d0c",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/motor-legado.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/motor.mjs",
+    "sha256": "ca517a464cbb391ddec8536fb118939ecfb8b7ef7c17e3ba23e062e5bca80e65",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/operacoes-contextuais.mjs",
+    "sha256": "67592846442eb67cb6497e7f953e4d4d4824965aa0bd45dba8e3f56a2e07b15e",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.4.0",
+    "file": "Engines/0.4.0/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/contextual.mjs",
+    "sha256": "6e970be87bdfeb1690eb2c2555cc0355f2592f29c15326c67d756266f8ad9d0c",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/motor-040.mjs",
+    "sha256": "ca517a464cbb391ddec8536fb118939ecfb8b7ef7c17e3ba23e062e5bca80e65",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/motor-legado.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/motor.mjs",
+    "sha256": "58e894b9ee0ab7b1680343095a1cf9d7a6fe3b9967d243ad9560be84e9a9349a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/operacoes-contextuais.mjs",
+    "sha256": "67592846442eb67cb6497e7f953e4d4d4824965aa0bd45dba8e3f56a2e07b15e",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/profissional-050.mjs",
+    "sha256": "be5a351f7507bac5090ab189ed29cfc4502315a3800491af7e2163f8d51ad715",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.0",
+    "file": "Engines/0.5.0/repertorio-extra-050.mjs",
+    "sha256": "d133ac452e6fed2e37a70bac7c98e472e598f91f92f2a6d12ec46868f332d21b",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/composicao-051.mjs",
+    "sha256": "982e316e6ec298575d518e9989537646078dd9cb811d6f4b2c6cecdaf791b251",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/contextual.mjs",
+    "sha256": "6e970be87bdfeb1690eb2c2555cc0355f2592f29c15326c67d756266f8ad9d0c",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/motor-040.mjs",
+    "sha256": "ca517a464cbb391ddec8536fb118939ecfb8b7ef7c17e3ba23e062e5bca80e65",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/motor-050.mjs",
+    "sha256": "58e894b9ee0ab7b1680343095a1cf9d7a6fe3b9967d243ad9560be84e9a9349a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/motor-legado.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/motor.mjs",
+    "sha256": "8dda7bc586b23b2e4005b73142156e5103393b39be80d3607b1c9016802f3ea6",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/operacoes-contextuais.mjs",
+    "sha256": "67592846442eb67cb6497e7f953e4d4d4824965aa0bd45dba8e3f56a2e07b15e",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/profissional-050.mjs",
+    "sha256": "be5a351f7507bac5090ab189ed29cfc4502315a3800491af7e2163f8d51ad715",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.1",
+    "file": "Engines/0.5.1/repertorio-extra-050.mjs",
+    "sha256": "d133ac452e6fed2e37a70bac7c98e472e598f91f92f2a6d12ec46868f332d21b",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/ancoras-053.mjs",
+    "sha256": "8a2e23aa144529302856f231474b081a437c2ed445e8938f8879604efc8847c4",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/composicao-051.mjs",
+    "sha256": "e35d9f2cf617682b2249e8879304a2a372b8653c1d24d73e69d61e14d83a63c6",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/contextual.mjs",
+    "sha256": "6e970be87bdfeb1690eb2c2555cc0355f2592f29c15326c67d756266f8ad9d0c",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/motor-040.mjs",
+    "sha256": "ca517a464cbb391ddec8536fb118939ecfb8b7ef7c17e3ba23e062e5bca80e65",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/motor-legado.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/motor.mjs",
+    "sha256": "cdd0610f63e4f446aeb324d9d5848e8603f8a131555ac2310ed70d671e3c8e59",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/operacoes-contextuais.mjs",
+    "sha256": "67592846442eb67cb6497e7f953e4d4d4824965aa0bd45dba8e3f56a2e07b15e",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/profissional-050.mjs",
+    "sha256": "be5a351f7507bac5090ab189ed29cfc4502315a3800491af7e2163f8d51ad715",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.3",
+    "file": "Engines/0.5.3/repertorio-extra-050.mjs",
+    "sha256": "d133ac452e6fed2e37a70bac7c98e472e598f91f92f2a6d12ec46868f332d21b",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/ancoras-053.mjs",
+    "sha256": "ee0b65230f82bde20df44b9227a892ee430ed225305211e3c9fc29f83344a8d2",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/composicao-051.mjs",
+    "sha256": "e35d9f2cf617682b2249e8879304a2a372b8653c1d24d73e69d61e14d83a63c6",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/contextual.mjs",
+    "sha256": "6e970be87bdfeb1690eb2c2555cc0355f2592f29c15326c67d756266f8ad9d0c",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/digressao-054.mjs",
+    "sha256": "60107cd929ad48ccc72d6aa61ce04b5c473662fd9906197c5d760a791140b6ae",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/motor-040.mjs",
+    "sha256": "ca517a464cbb391ddec8536fb118939ecfb8b7ef7c17e3ba23e062e5bca80e65",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/motor-legado.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/motor.mjs",
+    "sha256": "905d63c4b238ceb4bc5cab61f34ad8e7dad78fa449fbb8233e450f34fdb8950c",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/operacoes-contextuais.mjs",
+    "sha256": "67592846442eb67cb6497e7f953e4d4d4824965aa0bd45dba8e3f56a2e07b15e",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/profissional-050.mjs",
+    "sha256": "be5a351f7507bac5090ab189ed29cfc4502315a3800491af7e2163f8d51ad715",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "0.5.5",
+    "file": "Engines/0.5.5/repertorio-extra-050.mjs",
+    "sha256": "d133ac452e6fed2e37a70bac7c98e472e598f91f92f2a6d12ec46868f332d21b",
+    "matrix": "M.QuaseSentido_261203_v0.0.16.zip"
+  },
+  {
+    "engine": "original",
+    "file": "Engines/original/motor.mjs",
+    "sha256": "24d06f194ef85b3c16a5e302bb468af274fb6aef45e82aed4cdc9d942e1ff4e8",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "original",
+    "file": "Engines/original/original-index.html",
+    "sha256": "3fb2c374a811844e35339cfc0f83620dc53c5eecc080a9d6299a9966e5d0ec01",
+    "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  }
+]

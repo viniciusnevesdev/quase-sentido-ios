@@ -1,0 +1,28 @@
+import {build} from 'esbuild';
+import fs from 'node:fs/promises';
+const versions=['original','0.1.0','0.2.0','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1','0.5.3','0.5.5'];
+for(const v of versions){
+ const legacy=v==='original';
+ const extra=v==='0.5.5'?"import * as assoc from './Engines/0.5.5/digressao-054.mjs'; import {listaEntrada} from './Engines/0.5.5/entrada.mjs';":"";
+ const src="import * as engine from './Engines/"+v+"/motor.mjs';"+extra+
+ `globalThis.QS={version:${JSON.stringify(v)},run(input,history=[],seed=null){
+  const options={anteriores:history.map(x=>x.texto),historico:history};
+  if(seed!==null)options.seed=seed;
+  let results=[];
+  if(${legacy}){
+    let r=Math.random;if(seed!==null){let n=seed>>>0;r=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};}
+    for(let i=0;i<150&&results.length<3;i++){let texto=engine.generateText(input,r);
+      if(!results.some(x=>x.texto===texto))results.push({texto,versao:'original'});}
+  }else if(typeof engine.gerarVariacoes==='function'){
+    results=engine.gerarVariacoes(input,options);
+  }else{
+    for(let i=0;i<3;i++){const op={...options,anteriores:[...options.anteriores,...results.map(x=>x.texto)],historico:[...history,...results]};if(seed!==null)op.seed=(seed+i)>>>0;
+      const x=engine.gerar(input,op); results.push(x);}
+  }
+  if(results.length!==3||new Set(results.map(x=>x.texto)).size!==3)throw Error('Não foi possível gerar três opções distintas. Tente novamente.');
+  if(!${legacy}&&!results.every(x=>engine.validar(x.texto,input).ok))throw Error('Falha na verificação dos dados obrigatórios.');
+  return JSON.stringify(results);
+ }${v==='0.5.5'?",validateAssociations(a){return JSON.stringify(assoc.validarAssociacoes(a));},importAssociations(s){return JSON.stringify(assoc.importarAssociacoes(s));},exportAssociations(a){return assoc.exportarAssociacoes(a);},validateCatalog(a){return JSON.stringify(listaEntrada(a,'catálogo',500));}":""}};
+ `;
+ await build({stdin:{contents:src,resolveDir:process.cwd(),sourcefile:'bridge-'+v+'.js'},bundle:true,format:'iife',target:'safari17',platform:'neutral',outfile:'Resources/engine-'+v+'.js',legalComments:'inline',logLevel:'warning'});
+}

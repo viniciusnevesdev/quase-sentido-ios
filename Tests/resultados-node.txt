@@ -1,0 +1,15 @@
+
+> test
+> node Tests/test.mjs
+
+0.1.0: 81 saídas verificadas
+0.2.0: 81 saídas verificadas
+0.3.0: 81 saídas verificadas
+0.3.1: 81 saídas verificadas
+0.4.0: 81 saídas verificadas
+0.5.0: 81 saídas verificadas
+0.5.1: 81 saídas verificadas
+0.5.3: 81 saídas verificadas
+0.5.5: 81 saídas verificadas
+original: 81 saídas verificadas
+Total: 810

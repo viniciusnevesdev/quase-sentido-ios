@@ -1,0 +1,78 @@
+/* Quase Sentido: motor experimental 0.1.0. Sem dependências, rede ou IA remota. */
+export const VERSION = '0.1.0';
+export class EntradaInvalida extends Error { constructor(campo, mensagem) { super(mensagem); this.name='EntradaInvalida'; this.campo=campo; } }
+const fail=(c,m)=>{throw new EntradaInvalida(c,m)};
+// Lista conservadora: nunca deduzir que qualquer hífen entre letras é ortográfico.
+const compostos=new Set(['livre-se','proponha-se','lembre-se','prepare-se','divirta-se','sinta-se','cuide-se','bem-estar','autoestima','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','fim-de-semana','guarda-chuva','arco-íris','micro-ondas','anti-inflamatório','recém-feito','recém-feita','diga-me','conte-me','ajude-me','faz-se','trata-se','dá-se','pode-se','deve-se','considera-se','dia-a-dia','cor-de-rosa','azul-claro','verde-escuro','rosa-claro','rosa-choque'].filter(x=>!['fim-de-semana','dia-a-dia','autoestima'].includes(x)));
+export function pontuacaoValida(s){
+  if(typeof s!=='string'||/[\p{Pd}\u2212\u00ad\u2043\ufe63\uff0d]/u.test(s.replaceAll('-',''))) return false;
+  let remainder=s.replace(/[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)+/gu, m=>compostos.has(m.toLocaleLowerCase('pt-BR'))?'':m);
+  return !remainder.includes('-');
+}
+function field(v,c){if(v===undefined||v===null)return '';if(typeof v!=='string')fail(c,'Informe texto.');const s=v.trim();if(s.length>1500||/[\p{Cc}\p{Cf}]/u.test(s.replace(/\n|\t/g,'')))fail(c,'Texto longo demais ou com caracteres de controle.');if(!pontuacaoValida(s))fail(c,'Há um traço proibido ou um hífen ainda não reconhecido. Revise o campo sem alterar fatos.');return s;}
+function array(v,c,max=50){if(v==null)return [];if(!Array.isArray(v)||v.length>max)fail(c,`Informe uma lista com até ${max} itens.`);return [...new Set(v.map(x=>field(x,c)).filter(Boolean))];}
+function normalize(input){if(!input||typeof input!=='object'||Array.isArray(input))fail('entrada','Entrada inválida.');let {modo='pessoal',intensidade=3,extensao='media'}=input;if(!['profissional','pessoal','mensagem'].includes(modo))fail('modo','Modo inválido.');if(!Number.isInteger(intensidade)||intensidade<1||intensidade>5)fail('intensidade','Use 1 a 5.');if(!['curta','media','longa'].includes(extensao))fail('extensao','Extensão inválida.');let d={modo,intensidade,extensao,procedimento:field(input.procedimento,'procedimento'),formato:field(input.formato,'formato'),produtos:array(input.produtos,'produtos'),obrigatorios:array(input.obrigatorios,'obrigatorios'),palavras:array(input.palavras,'palavras'),textoBase:field(input.textoBase,'textoBase'),mencoes:array(input.mencoes,'mencoes',5).map(x=>x.startsWith('@')?x:'@'+x)};if(d.mencoes.some(x=>!/^@[A-Za-z0-9_][A-Za-z0-9_.]{0,29}$/.test(x)||x.endsWith('.')||x.includes('..')))fail('mencoes','Informe perfis no formato @nome, com até 30 caracteres.');d.mencoes=[...new Set(d.mencoes)];if(modo!=='profissional'&&(d.procedimento||d.formato||d.produtos.length))fail('modo','Dados profissionais exigem o modo profissional.');if(d.textoBase&&d.palavras.length)fail('textoBase','Escolha texto-base ou palavras-chave.');return d;}
+const fim=s=>/[.!?…]$/u.test(s)?s:s+'.';
+const lista=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' e '+a.at(-1);
+const quote=s=>'“'+s+'”';
+// Frases sem fatos externos: humor metalinguístico e relações tautológicas.
+// Identificador, intensidade mínima, intensidade máxima, modos, função.
+const all=['profissional','pessoal','mensagem'], photo=['profissional','pessoal'];
+const rules=[];const add=(id,m,min,max,modes,f)=>rules.push({id,m,min,max,modes,f});
+add('R01','circularidade',1,3,all,()=> 'É exatamente isso, principalmente por ser isso mesmo.');
+add('R02','redundancia',1,3,all,()=> 'O principal detalhe está justamente na parte que faz dele um detalhe.');
+add('R03','falsa_explicacao',1,3,all,()=> 'A explicação é simples. É a parte que explica.');
+add('R04','conclusao_vazia',1,3,all,()=> 'No fim das contas, o que importa é o que importa mesmo.');
+add('R05','falsa_profundidade',1,4,all,()=> 'Nem tudo precisa significar alguma coisa além do que já significa.');
+add('R06','repeticao_semantica',1,3,photo,()=> 'O resultado é resultado de ter chegado ao resultado.');
+add('R07','circularidade',2,4,photo,()=> 'Ficou assim pela questão de não ter ficado de outra forma.');
+add('R08','redundancia',2,4,['profissional'],d=>(d.procedimento||d.formato||d.produtos.length)?'O acabamento é justamente a parte em que o que estava sendo feito acaba de ser feito.':null);
+add('R09','confusao_temporal',2,4,photo,()=> 'O começo veio antes do fim, inclusive na parte anterior ao fim.');
+add('R10','falsa_profundidade',2,5,all,()=> 'Tem coisa que vai muito além do que parece. A questão é que às vezes parece exatamente o que é.');
+add('R11','conclusao_vazia',3,5,all,()=> 'E se tem uma coisa que explica tudo isso, é justamente a explicação de tudo isso.');
+add('R12','repeticao_semantica',3,5,all,()=> 'Considerando todas as considerações, a principal consideração foi a que acabou sendo considerada.');
+add('R13','circularidade',3,5,all,()=> 'A questão não é nem essa questão. A questão é que, voltando à questão, continua sendo essa.');
+add('R14','redundancia',3,5,all,()=> 'O que eu quero dizer com isso é justamente isso que eu estou querendo dizer.');
+add('R15','falsa_explicacao',3,5,all,()=> 'Daria para explicar de outra forma, mas aí a forma de explicar já seria outra.');
+add('R16','confusao_temporal',3,5,all,()=> 'Antes de chegar à conclusão, ainda não tinha chegado nela, principalmente durante a parte anterior à conclusão.');
+add('R17','falsa_profundidade',4,5,all,()=> 'Existe uma diferença entre pensar sobre uma coisa e pensar sobre outra. É principalmente a parte em que a coisa deixa de ser a mesma.');
+add('R18','conclusao_vazia',4,5,all,()=> 'A conclusão a que se chega, depois de chegar à conclusão, é que finalmente chegamos à parte conclusiva.');
+add('R19','repeticao_semantica',4,5,photo,()=> 'O resultado final tem essa característica de ser final, especialmente quando se considera a finalidade de finalizar.');
+add('R20','circularidade',4,5,all,()=> 'Voltando ao ponto inicial, que é de onde saímos para chegar aqui, podemos finalmente retornar ao ponto de onde tínhamos saído.');
+add('R21','falsa_explicacao',1,4,['profissional'],d=>d.formato.toLowerCase()==='quadrado'?'O formato escolhido foi o quadrado pela questão de não ser redondo.':null);
+add('R22','circularidade',1,5,['profissional'],d=>d.formato?`O formato final foi ${d.formato} porque foi esse o formato que ficou no final.`:null);
+add('R23','redundancia',2,5,['profissional'],d=>d.produtos.length&&d.produtos.some(x=>/^esmalte nude$/i.test(x))?`${d.produtos.find(x=>/^esmalte nude$/i.test(x))} porque o acabamento foi de acabar mesmo.`:null);
+add('R24','repeticao_semantica',2,4,['profissional'],d=>d.obrigatorios.some(x=>/^naturalidade$/i.test(x))?'A naturalidade naturalmente ficou natural.':null);
+add('R25','falsa_explicacao',2,4,['profissional'],d=>d.produtos.length===1?`${d.produtos[0]} entrou na lista pela questão de ser um dos produtos da lista.`:null);
+add('R26','redundancia',2,4,['profissional'],d=>d.procedimento?`A parte do procedimento que se refere ao procedimento é justamente ${d.procedimento}.`:null);
+add('R27','circularidade',1,4,all,d=>d.palavras.length===1?`Quando o assunto é ${quote(d.palavras[0])}, estamos falando justamente de ${quote(d.palavras[0])}.`:null);
+add('R28','falsa_profundidade',2,5,all,d=>d.palavras.length>=2?`Entre ${quote(d.palavras[0])} e ${quote(d.palavras[1])}, existe principalmente a diferença entre uma coisa e a outra.`:null);
+add('R29','redundancia',2,5,['pessoal','mensagem'],d=>/^(hoje\s+)?n[aã]o vou sair de casa[.!]?$/iu.test(d.textoBase)?'A questão de permanecer em casa é que, se eu saísse, já não estaria mais nela.':null);
+add('R30','falsa_explicacao',2,4,['pessoal','mensagem'],d=>/^(hoje\s+)?vou ficar em casa[.!]?$/iu.test(d.textoBase)?'Principalmente pela questão de ficar justamente onde pretendo ficar.':null);
+add('R31','circularidade',2,4,['pessoal','mensagem'],d=>/^(eu\s+)?(estou|tô) com sono[.!]?$/iu.test(d.textoBase)?'A parte do sono que mais se destaca é justamente a vontade de dormir.':null);
+add('R32','falsa_explicacao',2,4,['pessoal','mensagem'],d=>/^(eu\s+)?(estou|tô) com preguiça[.!]?$/iu.test(d.textoBase)?'A questão de fazer alguma coisa é que envolve justamente fazer alguma coisa.':null);
+add('R33','redundancia',1,3,all,()=> 'Não tem muito mistério além da parte que não tem mistério.');
+add('R34','conclusao_vazia',2,5,all,()=> 'Em resumo, era basicamente isso que precisava ser resumido.');
+add('R35','falsa_profundidade',2,4,all,()=> 'O que faz a diferença é a diferença que faz.');
+add('R36','confusao_temporal',3,5,all,()=> 'Chegamos ao momento atual, que é justamente aquele que acontece agora.');
+add('R37','repeticao_semantica',3,5,all,()=> 'A importância dessa questão está na importância de considerar o que é importante nela.');
+add('R38','circularidade',1,3,['mensagem','pessoal'],()=> 'Enfim, era isso que eu queria dizer quando comecei a dizer isso.');
+add('R39','falsa_explicacao',2,5,all,d=>d.obrigatorios.length===1?`A questão de mencionar ${quote(d.obrigatorios[0])} é justamente não deixar de mencionar.`:null);
+add('R41','circularidade',1,5,['pessoal','mensagem'],d=>{const p=d.palavras.map(x=>x.toLowerCase());return p.includes('domingo')&&p.includes('sofá')&&p.includes('preguiça')?'A melhor parte de ficar no sofá é justamente a parte em que a gente continua no sofá. A preguiça também tem seu papel, principalmente na parte que dá preguiça.':null;});
+add('R42','falsa_explicacao',1,5,['pessoal','mensagem'],d=>{const p=d.palavras.map(x=>x.toLowerCase());return p.includes('café')?'A questão do café é que, antes do café, ainda não era depois do café.':null;});
+add('R43','redundancia',2,5,['profissional'],d=>d.produtos.length?`Usei ${lista(d.produtos)}. A parte dos produtos utilizados é justamente a parte em que eles foram utilizados.`:null);
+add('R44','falsa_profundidade',2,5,['profissional'],d=>d.procedimento?'Nem todo detalhe é sobre o resultado, mas a parte que faz parte dele já é.':null);
+add('R40','redundancia',3,5,all,d=>d.palavras.length>=3?`Tudo isso envolve ${lista(d.palavras.map(quote))}, principalmente a parte que envolve tudo isso.`:null);
+export const MECANISMOS=Object.freeze([...new Set(rules.map(r=>r.m))]);
+function required(d){return [...new Set([d.procedimento,d.formato,...d.produtos,...d.obrigatorios,...d.palavras,d.textoBase,...d.mencoes].filter(Boolean))];}
+function facts(d){const a=[];if(d.procedimento)a.push(fim(d.procedimento));if(d.formato)a.push(fim(`Formato: ${d.formato}`));if(d.produtos.length)a.push(fim(`Produtos utilizados: ${lista(d.produtos)}`));if(d.textoBase)a.push(fim(d.textoBase));if(d.palavras.length)a.push(fim(lista(d.palavras)));if(d.obrigatorios.length)a.push(fim(`Detalhes: ${lista(d.obrigatorios)}`));return a;}
+// Semente opcional para testes reproduzíveis. Histórico é mantido pelo chamador.
+function random(seed){if(seed===undefined)return Math.random;let n=Number(seed)>>>0;return ()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;};}
+function make(d,rng){const candidates=rules.filter(r=>r.modes.includes(d.modo)&&d.intensidade>=r.min&&d.intensidade<=r.max).map(r=>({...r,text:r.f(d)})).filter(r=>r.text);const contextual=candidates.filter(r=>Number(r.id.slice(1))>=21&&Number(r.id.slice(1))<=32||['R39','R40','R41','R42','R43','R44'].includes(r.id));let count={curta:1,media:2,longa:3}[d.extensao];let selected=[];for(let i=0;i<count;i++){let pool=candidates.filter(r=>!selected.some(s=>s.m===r.m));if(i===0&&contextual.length&&rng()<0.8)pool=contextual;if(!pool.length)break;selected.push(pool[Math.floor(rng()*pool.length)]);}let lines=facts(d);for(const s of selected){ // Se uma regra integra o formato, dispensar o rótulo duplicado somente se preserva grafia.
+ if(d.formato&&s.text.includes(d.formato)&&lines.includes(fim(`Formato: ${d.formato}`)))lines=lines.filter(x=>x!==fim(`Formato: ${d.formato}`));
+ if(s.id==='R43')lines=lines.filter(x=>x!==fim(`Produtos utilizados: ${lista(d.produtos)}`));
+ if(s.id==='R24'&&d.obrigatorios.length===1&&s.text.includes(d.obrigatorios[0]))lines=lines.filter(x=>x!==fim(`Detalhes: ${lista(d.obrigatorios)}`));
+ lines.push(s.text);
+}let text=lines.join(' ')+(d.mencoes.length?'\n\n'+d.mencoes.join(' '):'');return {texto:text,mecanismos:selected.map(s=>s.m),regras:selected.map(s=>s.id)};}
+export function validar(texto,input){const d=normalize(input);const ausentes=required(d).filter(v=>!texto.includes(v));return {ok:pontuacaoValida(texto)&&!ausentes.length,ausentes,pontuacao:pontuacaoValida(texto)};}
+export function gerar(input,{seed,anteriores=[]}={}){const d=normalize(input),rng=random(seed);if(!Array.isArray(anteriores))fail('anteriores','Informe uma lista de textos anteriores.');let result;for(let i=0;i<24;i++){result=make(d,rng);if(!validar(result.texto,d).ok)throw new Error('Falha interna de validação.');if(!anteriores.includes(result.texto))return {...result,versao:VERSION,repetido:false};}return {...result,versao:VERSION,repetido:true};}

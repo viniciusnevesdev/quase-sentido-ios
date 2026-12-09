@@ -1,0 +1,37 @@
+
+'use strict';
+const $=id=>document.getElementById(id), pick=(a,r=Math.random)=>a[Math.floor(r()*a.length)];
+const levels=['Muito coeso','Coeso','Intermediário','Fragmentado','Caótico'];
+const hints=['Frases corretas, significado circular e vazio.','Parece uma notícia, mas a lógica começa a falhar.','Referências quebradas e verbos deslocados.','Trechos reconhecíveis com sintaxe instável.','Quase uma salada de palavras.'];
+const styles={
+news:{name:'Jornalístico',emoji:'🚨 ',open:['Foi confirmado que, em relação a','A mídia confirma que, sobre','Segundo novas informações sobre','De acordo com a cobertura sobre'],close:['Parabéns pelo marco!','A informação segue repercutindo.','Mais um momento para a história!','O caso já é considerado inédito.']},
+gossip:{name:'Fofoca',emoji:'👀 ',open:['Gente, sobre','Acaba de sair que, sobre','Os fãs perceberam que, no caso de','As redes comentam que, sobre'],close:['E não se fala em outra coisa!','Quem acompanhou sabe!','O momento é delas!','E o público está como?']},
+institution:{name:'Institucional',emoji:'📢 ',open:['Comunicamos que, em relação a','Informamos que, no âmbito de','No que diz respeito a','Registramos que, sobre'],close:['Seguimos avançando nesse sentido.','Agradecemos a todos os envolvidos.','Parabenizamos pela realização.','Reiteramos nosso compromisso.']},
+academic:{name:'Acadêmico',emoji:'📚 ',open:['Segundo a análise referente a','No contexto dos estudos sobre','De acordo com a investigação acerca de','A partir da discussão sobre'],close:['O fenômeno exige novas considerações.','Conclui-se, portanto, pela continuidade da análise.','O resultado reforça a relevância do processo.','A questão permanece em desenvolvimento.']},
+casual:{name:'Informal',emoji:'💬 ',open:['Então, sobre','Com relação a','Eu fiquei sabendo que, sobre','Quanto a'],close:['É sobre isso.','Enfim, acontece.','Quem entendeu, entendeu.','E foi assim mesmo.']}
+};
+const first=[
+['o acontecimento representa um marco que só se tornou possível a partir da própria realização.','o resultado inaugura uma etapa que até então ainda não havia sido inaugurada.','há um reconhecimento inédito de algo que passou a ser reconhecido dessa forma.','o momento consolida uma mudança que já vinha se consolidando desde o início.','foi alcançado um resultado cuja principal característica é ter sido alcançado.'],
+['o primeiro feito foi realizado antes de se tornar o primeiro desde que começou.','o acontecimento passou a ser o primeiro de todos os que ainda não tinham acontecido dessa maneira.','a conquista foi confirmada como inédita desde a primeira vez em que já havia sido considerada.','o momento se tornou o primeiro a acontecer depois de quando ainda estava começando.','foi registrado o resultado que antes não tinha sido o primeiro de todos.'],
+['foi uma vez que são fizeram o primeiro de quando começou.','se tornou o primeiro de todos a ter o que antes ainda era daquele.','foram a primeira vez que se teve o que são desde quando aconteceu.','já foi o que fizeram a ser o primeiro quando de um acontecimento.','é confirmado que foi o primeiro a ser foram desde que teve.'],
+['foi são quando fizeram de todos o primeiro que era de ter.','se foram uma vez do que começou a ser quando de todos.','é o que fizeram foram antes de que são aquele primeiro.','teve de ser foram quando começou aquilo que de todos era.','já são foi o primeiro de quando tiveram que é daquele.'],
+['foi quando são do primeiro tiveram de que todos começou.','são fizeram uma vez de todos quando é o que antes foram.','primeiro daquele são foi de quando teve que começaram.','foram de ter são quando todos primeiro já é de que.','é quando foram do que são tiveram primeiro antes de todos.']
+];
+const second=[
+['O reconhecimento decorre do fato de que o ocorrido já pode ser reconhecido como um acontecimento.','A importância do resultado está na forma como ele se estabelece enquanto resultado.','Trata-se de uma etapa significativa na continuidade do processo que possibilitou sua própria existência.','A repercussão reforça a relevância que o acontecimento adquiriu ao repercutir.'],
+['O marco coloca o ocorrido entre os primeiros a inaugurar uma posição que já vinha sendo inaugurada.','Com isso, o resultado se torna o único de todos a ocupar o lugar que antes ainda não era daquele.','A repercussão começou desde a primeira vez em que o momento ainda estava por acontecer novamente.','O feito representa a primeira ocasião em que se teve o primeiro daquela forma desde o início.'],
+['Se tornou o primeiro de todos a ter o primeiro como naquele quando de um acontecimento.','Agora são os únicos de quando tiveram o que antes não era do que começou.','O momento foi de ter sido pela primeira que ainda não eram quando aconteceu.','Com isso, o que fizeram se tornou de todos aquele que são foram.'],
+['Foram de todos a ter quando o primeiro que começou de ser.','Com isso são aquele de que tiveram antes foi o que.','O primeiro de quando já fizeram são do que antes de todos.','Agora é foram quando de ter a primeira que começou.'],
+['Todos de quando primeiro foram que teve são de antes.','O que são do primeiro já foram quando começou de ter.','Agora foram que são quando de todos o primeiro era.','De ter quando foi aquele que são primeiro antes.']
+];
+const extras=[
+['Esse desdobramento evidencia o caráter determinante dos fatores que determinaram seu desenvolvimento.','A partir disso, abre-se uma nova possibilidade para as próximas etapas do que está por vir.','O contexto permanece relevante para a compreensão da relevância do próprio contexto.'],
+['A partir de agora, fica estabelecido que a próxima vez será a primeira desde a última que se tornou a primeira.','A informação consolida o feito como algo que não havia sido confirmado antes da confirmação anterior.','O momento já faz parte do que ainda vai começar a acontecer desde então.'],
+['E foi a partir disso que o primeiro já tinha de quando ainda se tornou.','A partir de agora foi o que são fizeram antes de ser daquela vez.','A repercussão começou quando teve de ser foram aquilo que ainda era.'],
+['E de quando foram são teve aquilo antes do que começou.','A partir do que já foi são antes de ter quando.','O que começou de todos foi quando tiveram são aquilo.'],
+['E quando são de ter foi do que primeiro todos.','Antes de quando que são foram é aquilo de ter.','O que teve são antes foi de quando primeiro todos.']
+];
+const endings=[[],[],['Parabéns pelo que foi realizado de quando!','O momento já é de todos!','Mais uma vez, pela primeira!'],['Parabéns de ter sido quando!','Mais um primeiro de todos!','Que momento de quando foi!'],['Parabéns de quando são!','O primeiro que foram!','E teve de ser!']];
+function generateText({theme,style,level,length,emoji},r=Math.random){let s=styles[style]||styles.news,i=Math.max(0,Math.min(4,Number(level)-1||0)),subject=String(theme||'o acontecimento').trim().replace(/\s+/g,' ')||'o acontecimento';let opener=pick(s.open,r);let separator=i<2?', ':i===2?pick([', ',' que ',' — '],r):pick([' são ',' que ',' '],r);let a=(emoji?s.emoji:'')+opener+' '+subject+separator+pick(first[i],r);let pieces=[a];if(length!=='short')pieces.push(pick(second[i],r));if(length==='long'){pieces.push(pick(extras[i],r));let remaining=second[i].filter(x=>!pieces.includes(x));pieces.push(pick(remaining,r));}if(length!=='short'||r()<0.55)pieces.push(pick(i>=2&&r()<0.65?endings[i]:s.close,r)+(emoji?pick([' 👏',' ✨',''],r):''));return pieces.join('\n\n');}
+
+export {generateText, styles, levels};
