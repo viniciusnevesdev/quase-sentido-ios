@@ -314,7 +314,9 @@ struct EvaluationView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var dismiss
     let entry: CaptionEntry
-    @State private var correction="",note="",copied=false
+    @State private var correction=""
+    @State private var note=""
+    @State private var copied=false
     var body: some View {
         Form {
             Section("Original"){Text(entry.text).foregroundStyle(.secondary)}
@@ -336,7 +338,8 @@ struct EvaluationView: View {
 struct CatalogView: View {
     @EnvironmentObject var store:Store
     @Environment(\.dismiss) var dismiss
-    @State private var products="",shapes=""
+    @State private var products=""
+    @State private var shapes=""
     var body: some View {
         Form {
             Section("Produtos, um por linha"){TextEditor(text:$products).frame(minHeight:150)}
@@ -377,7 +380,10 @@ struct AssociationEditor: View {
     @EnvironmentObject var store:Store
     @Environment(\.dismiss) var dismiss
     let original:Association
-    @State private var term="",relations="",meaning="",guidance=""
+    @State private var term=""
+    @State private var relations=""
+    @State private var meaning=""
+    @State private var guidance=""
     var body: some View {
         Form {
             Section("Termo"){TextField("Ex.: Magnético",text:$term)}
