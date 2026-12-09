@@ -1,0 +1,30 @@
+{
+  "lexicalStats": {
+    "synsets": 43795,
+    "lemmas": 44696,
+    "memberships": 73696,
+    "semanticPointers": 68869,
+    "sourceSHA256": {
+      "omw.zip": "3b941e664852f3297b6040236626065796a2aaf7d7f9eec8779a3beaa1096c2d",
+      "wn.zip": "cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59"
+    }
+  },
+  "vocabulary": 30,
+  "totalVocabulary": 30,
+  "validLexicalCaptions": 90,
+  "unknownCaptions": 24,
+  "mixedCaptions": 90,
+  "uniqueMixed": 84,
+  "distinctLexicalPaths": 51,
+  "distinctCrossIdeas": 21,
+  "freeTextExamples": [
+    "Hoje visitei uma biblioteca. Biblioteca também lembra estantes. A organização de tantos assuntos numa sequência é uma atividade por si só. Uma estante lembra organização. Colocar cada coisa no seu lugar dá outro tipo de trabalho quando as coisas são muitas.",
+    "Hoje visitei uma biblioteca. Uma biblioteca me faz pensar nos livros. É interessante como tantos assuntos conseguem ocupar espaço num lugar só. Um livro pode ter capítulos. Ainda bem que ninguém me pediu para transformar esta legenda em vários volumes.",
+    "Hoje visitei uma biblioteca. Biblioteca também lembra estantes. A organização de tantos assuntos numa sequência é uma atividade por si só. Uma estante lembra organização. Colocar cada coisa no seu lugar dá outro tipo de trabalho quando as coisas são muitas. Gente, eu tava falando de outra coisa."
+  ],
+  "mixedExamples": [
+    "Hoje foi uma unha preta no formato amendoado. Dá pra separar amendoado de preta na hora de organizar as informações. Separar uma coisa da outra é uma atividade que fica bem mais fácil quando elas já são coisas diferentes. A questão de ferro baixo também pode levar a pensar em exames e em cuidar da saúde.\n\n@atelie",
+    "Hoje foi uma unha preta no formato amendoado. O assunto de a cor preta pode ficar com a parte estética. A questão de ferro baixo tem outra área responsável. Uma bancada não precisa acumular todas as profissões.\n\n@atelie",
+    "Hoje foi uma unha preta no formato amendoado. Eu comecei falando sobre o formato amendoado e já cheguei à questão de ferro baixo. Uma coisa é olhar para as unhas, outra é lembrar que existe um resto de pessoa além das unhas.\n\n@atelie"
+  ]
+}

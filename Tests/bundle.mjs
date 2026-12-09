@@ -1,6 +1,6 @@
 import {build} from 'esbuild';
 import fs from 'node:fs/promises';
-const versions=['original','0.1.0','0.2.0','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1','0.5.3','0.5.5'];
+const versions=['original','0.1.0','0.2.0','0.3.0','0.3.1','0.4.0','0.5.0','0.5.1','0.5.3','0.5.5','0.6.0'];
 for(const v of versions){
  const legacy=v==='original';
  const extra=v==='0.5.5'?"import * as assoc from './Engines/0.5.5/digressao-054.mjs'; import {listaEntrada} from './Engines/0.5.5/entrada.mjs';":"";

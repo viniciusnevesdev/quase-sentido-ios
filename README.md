@@ -8,3 +8,6 @@ Geração de três opções; seleção de produtos e formatos; editor de catálo
 npm ci; npm run bundle; npm test. Os arquivos empacotados em Resources são recursos executáveis localmente. Workflow manual testa no Node e no JavaScriptCore macOS antes de compilar SwiftUI com SDK iOS. O IPA ad-hoc precisa de assinatura pelo SideStore e teste no iPhone. O ícone reaproveita o arquivo do PWA, sem criar identidade visual definitiva. Design nativo do sistema, Dynamic Type e claro/escuro.
 ## Custos e publicação
 Não publicar o código privado nem iniciar jobs cobrados sem autorização. Repositório independente do PWA.
+
+## Experimental iOS 0.2.0
+Motor 0.6.0 opcional, preservando dez motores e dados locais. Base lexical derivada de OpenWN-PT / OMW 1.4, Princeton WordNet 3.0 e FrequencyWords pt_br 2018. Consulte Engines/0.6.0/lexicon/ e licenças nos recursos. O motor não é um LLM; associações lexicais não são interpretação universal. Testes documentados em Engines/0.6.0. Instalações existentes preservam a seleção anterior; escolha 0.6.0 em Ajustes.

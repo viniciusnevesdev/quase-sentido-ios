@@ -33,8 +33,8 @@ struct Draft: Codable, Equatable {
             d["obrigatorios"] = unique(lines(mandatory) + [color,effect,finish].map(clean).filter { !$0.isEmpty })
         }
         if contextType == "textoBase" { d["textoBase"] = context } else { d["palavras"] = lines(context) }
-        if ["0.5.0","0.5.1","0.5.3","0.5.5"].contains(version) { d["nexo"] = nexus }
-        if version == "0.5.5" { d["estilo"] = style; d["associacoes"] = try NativeEngine.object(associations) }
+        if ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0"].contains(version) { d["nexo"] = nexus }
+        if ["0.5.5","0.6.0"].contains(version) { d["estilo"] = style; d["associacoes"] = try NativeEngine.object(associations) }
         return d
     }
 }
@@ -44,7 +44,7 @@ struct CaptionEntry: Codable, Identifiable, Equatable {
     var favorite = false
 }
 struct StoredState: Codable {
-    var engine = "0.5.5", draft = Draft()
+    var engine = "0.6.0", draft = Draft()
     var products: [String] = [], shapes = ["quadrado","oval","amendoado","bailarina","stiletto","redondo"]
     var associations: [Association] = []
     var history: [CaptionEntry] = []
@@ -181,7 +181,7 @@ struct GeneratorView: View {
     @State private var showProducts = false
     private var v: String { store.state.engine }
     private var legacy: Bool { v == "original" }
-    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5"].contains(v) }
+    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0"].contains(v) }
     var body: some View {
         Form {
             Section {
@@ -225,7 +225,7 @@ struct GeneratorView: View {
                 }
             }
             Section("Humor e extensão") {
-                if v == "0.5.5" {
+                if ["0.5.5","0.6.0"].contains(v) {
                     VStack(alignment:.leading,spacing:8) {
                         HStack { Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit() }
                         Slider(value:Binding(get:{Double(store.state.draft.style)},set:{store.state.draft.style=Int($0)}),in:1...5,step:1).accessibilityLabel("Estilo humorístico").accessibilityValue("\(store.state.draft.style) de 5")
@@ -327,7 +327,7 @@ struct EvaluationView: View {
                     do {
                         let input=try JSONSerialization.jsonObject(with:Data(entry.input.utf8))
                         let metadata=try JSONSerialization.jsonObject(with:Data(entry.raw.utf8))
-                        let package:[String:Any]=["schema":"quase-sentido.avaliacao.v1","id":entry.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:Date()),"projeto":"Quase Sentido","motor":entry.engine,"app":"iOS 0.1.0","opcao":entry.option,"entrada":input,"original":entry.text,"corrigido":correction,"observacao":note,"metadados":metadata,"protocolo":"Preservar original e parâmetros, distinguir preferência de defeito, identificar regra e mecanismo, validar regressões e registrar aprovação separadamente."]
+                        let package:[String:Any]=["schema":"quase-sentido.avaliacao.v1","id":entry.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:Date()),"projeto":"Quase Sentido","motor":entry.engine,"app":"iOS "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.2.0"),"opcao":entry.option,"entrada":input,"original":entry.text,"corrigido":correction,"observacao":note,"metadados":metadata,"protocolo":"Preservar original e parâmetros, distinguir preferência de defeito, identificar regra e mecanismo, validar regressões e registrar aprovação separadamente."]
                         store.copy(String(decoding:try JSONSerialization.data(withJSONObject:package,options:[.prettyPrinted,.sortedKeys]),as:UTF8.self));copied=true
                     } catch {store.error=error.localizedDescription}
                 }.disabled(clean(correction).isEmpty)
@@ -370,7 +370,7 @@ struct AssociationsView: View {
                 Button("Importar e mesclar",systemImage:"square.and.arrow.down"){importText="";importing=true}
                 if !message.isEmpty {Text(message).font(.footnote).foregroundStyle(.secondary)}
             }
-            Section {Text("As relações alimentam o motor 0.5.5. Notas de significado e preferência são guardadas para revisão humana.").font(.footnote).foregroundStyle(.secondary)}
+            Section {Text("As relações alimentam os motores 0.5.5 e 0.6.0. Notas de significado e preferência são guardadas para revisão humana.").font(.footnote).foregroundStyle(.secondary)}
         }.navigationTitle("Associações")
         .sheet(item:$editing){a in NavigationStack{AssociationEditor(original:a)}}
         .sheet(isPresented:$importing){NavigationStack{Form{Section("JSON exportado"){TextEditor(text:$importText).frame(minHeight:240)};Text("Termos com o mesmo nome serão substituídos.").foregroundStyle(.secondary)}.navigationTitle("Importar").toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancelar"){importing=false}};ToolbarItem(placement:.confirmationAction){Button("Mesclar"){do{try store.importAssociations(importText);importing=false;message="Catálogo mesclado."}catch{store.error=error.localizedDescription}}.disabled(clean(importText).isEmpty)}}}}
@@ -413,7 +413,7 @@ struct SettingsView: View {
     var body:some View {
         Form {
             Section("Geração") {
-                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.5.5" ? " · Atual" : "")).tag(v)}}
+                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.0" ? " · Experimental" : v=="0.5.5" ? " · Anterior" : "")).tag(v)}}
                 Text("Cada versão mantém seu próprio código e histórico de variação. Os controles se adaptam ao motor escolhido.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Personalização") {
@@ -427,11 +427,28 @@ struct SettingsView: View {
                 Button("Limpar histórico de variação",role:.destructive){confirm=true}
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.1.0")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.2.0")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
+                NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }
                 Text("Sem IA externa ou conta dentro do aplicativo. As legendas e os catálogos ficam no aparelho. Remover o app pode apagar os dados.").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("Ajustes").confirmationDialog("Limpar memória de variação?",isPresented:$confirm,titleVisibility:.visible){Button("Limpar",role:.destructive){store.clearVariation()};Button("Cancelar",role:.cancel){}} message:{Text("Histórico de legendas, favoritos e catálogos serão preservados.")}
+    }
+}
+
+struct LexicalLicensesView: View {
+    @State private var text = ""
+    var body: some View {
+        ScrollView {
+            Text(text.isEmpty ? "OpenWN-PT / OMW 1.4; Princeton WordNet 3.0; FrequencyWords pt_br 2018. Licenças nos recursos do aplicativo." : text)
+                .font(.footnote).textSelection(.enabled).padding()
+        }.navigationTitle("Fontes e licenças").task {
+            let names = ["ATRIBUICAO.md","LICENSE-OpenWN-PT.txt","LICENSE-Princeton-WordNet.txt","LICENSE-FrequencyWords.txt"]
+            text = names.compactMap { name in
+                guard let url = Bundle.main.resourceURL?.appendingPathComponent("LexicalLicenses").appendingPathComponent(name) else {return nil}
+                return try? String(contentsOf:url,encoding:.utf8)
+            }.joined(separator:"\n\n")
+        }
     }
 }

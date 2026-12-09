@@ -1,0 +1,10 @@
+{
+  "synsets": 43795,
+  "lemmas": 44696,
+  "memberships": 73696,
+  "semanticPointers": 68869,
+  "sourceSHA256": {
+    "omw.zip": "3b941e664852f3297b6040236626065796a2aaf7d7f9eec8779a3beaa1096c2d",
+    "wn.zip": "cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "graph": {
+    "nodes": 228,
+    "edges": 264,
+    "roots": 68,
+    "types": 26
+  },
+  "baseline": {
+    "total": 60,
+    "distinct": 60,
+    "quoted": 60,
+    "almonds": 60,
+    "salt": 38,
+    "potato": 18,
+    "paths": 3,
+    "examples": [
+      "A de hoje foi uma unha preta no formato amendoado. A ideia era falar de “ferro baixo” sem fazer um discurso. Mas aí eu já tava pensando na parte que vinha depois daquilo que eu ainda ia explicar. Mas se eu continuar explicando por que não vou fazer um discurso, já faço um. Pensando bem, o formato amendoado me fez lembrar de amêndoas. A semelhança no nome é uma semelhança, não necessariamente uma semelhança em todo o resto. E aquelas amêndoas com salzinho? Gosto bastante dessa ideia. Aliás, o sal faz uma diferença danada numa batata frita. VIVA A BATATA!\n\n@atelie",
+      "A de hoje foi uma unha preta no formato amendoado. O formato amendoado me fez pensar em amêndoas. A semelhança no nome é uma semelhança, não necessariamente uma semelhança em todo o resto. Amêndoa é uma daquelas coisas que me fazem querer dar uma olhada numa feira de alimentos. E na feira sempre tem aquela questão das frutas. Uma mais bonita que a outra. Tudo que é natural tem seu valor. Ah, sim. As unhas. A respeito de “ferro baixo”, eu tinha pensado numa explicação curta. Mas aí eu já tava pensando na parte que vinha depois daquilo que eu ainda ia explicar. Curta o suficiente pra não precisar de uma introdução explicando por que é curta.\n\n@atelie",
+      "A de hoje foi uma unha preta no formato amendoado. Pensando bem, o formato amendoado me fez lembrar de amêndoas. O nome do formato já é uma questão de formato, mesmo quando a cabeça da gente decide tratar o nome como outro assunto. Amêndoa é uma daquelas coisas que me fazem querer dar uma olhada numa feira de alimentos. E na feira sempre tem aquela questão das frutas. Uma mais bonita que a outra. VIVA AS FRUTAS! Bom, voltando ao que eu tava mostrando. A ideia era falar de “ferro baixo” sem fazer um discurso. Só que a parte de pensar sobre isso já era outra parte da história. Mas se eu continuar explicando por que não vou fazer um discurso, já faço um.\n\n@atelie"
+    ]
+  },
+  "experimental": {
+    "total": 60,
+    "distinct": 59,
+    "quoted": 0,
+    "almonds": 1,
+    "salt": 0,
+    "potato": 0,
+    "paths": 31,
+    "examples": [
+      "A de hoje foi uma unha preta no formato amendoado. A questão de ferro baixo também pode levar a pensar em exames e em cuidar da saúde. A cor preta me faz pensar na sala escura de cinema. Uma tela ganha atenção quando o restante perde luz. Cinema nos leva a pensar em filme. Uma história inteira pode caber numa sessão.\n\n@atelie",
+      "A de hoje foi uma unha preta no formato amendoado. Dá pra separar amendoado de preta na hora de organizar as informações. Separar uma coisa da outra é uma atividade que fica bem mais fácil quando elas já são coisas diferentes. A questão de ferro baixo também pode levar a pensar em exames e em cuidar da saúde.\n\n@atelie",
+      "A de hoje foi uma unha preta no formato amendoado. A expressão ferro baixo me lembra que a mesma palavra pode aparecer numa conversa de saúde e numa conversa de metalurgia. O vocabulário resolveu acumular funções. O interessante do amendoado é a curva. A curva não tem muita obrigação de explicar onde começa a curvar. Curvas também existem nas estradas. Nesse caso, convém prestar mais atenção ao caminho. Olha onde eu fui parar.\n\n@atelie"
+    ]
+  },
+  "regression": {
+    "passed": 648,
+    "expected": 648,
+    "errors": []
+  }
+}

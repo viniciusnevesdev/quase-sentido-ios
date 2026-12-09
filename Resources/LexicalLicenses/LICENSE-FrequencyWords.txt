@@ -1,0 +1,3 @@
+FrequencyWords by Hermit Dave. Source: https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/pt_br/pt_br_50k.txt
+Data: OpenSubtitles 2018, OPUS. Frequency list licensed CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/. The derived list stores word rank only.
+SHA256 source: a61d6f2ede97c5daad5fb3907b72a228f0aff12668be6d24da590d20804fa611

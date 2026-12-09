@@ -520,5 +520,125 @@
     "file": "Engines/original/original-index.html",
     "sha256": "3fb2c374a811844e35339cfc0f83620dc53c5eecc080a9d6299a9966e5d0ec01",
     "matrix": "M.QuaseSentido_261202_v0.0.10.zip"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/ancoras-053.mjs",
+    "sha256": "ea84d2af289ef5fcda966aa308e1806de08ea9b384f1eb4d6e84905022efdfaa",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/composicao-051.mjs",
+    "sha256": "e35d9f2cf617682b2249e8879304a2a372b8653c1d24d73e69d61e14d83a63c6",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/contextos.mjs",
+    "sha256": "35bbd58249d5f45c1f2d30b2ccf0c2ca666be2b23a7f1cfbff1f5d562c880ea4",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/contextual.mjs",
+    "sha256": "6e970be87bdfeb1690eb2c2555cc0355f2592f29c15326c67d756266f8ad9d0c",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/desdobramentos.mjs",
+    "sha256": "b5efd844d62c25dda75ba7f0eb1fb06a861d52aa1c42ad78f185813ef331d4f7",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/digressao-054.mjs",
+    "sha256": "afa83e508349a817d52e39ae53d82f73dc45ab71e027bf5db1ea549163968cca",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/entrada.mjs",
+    "sha256": "72fbf02ef3612811586b7199a7ae8aa360de95e431899f1e239c9fd114377f4a",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/enunciados.mjs",
+    "sha256": "7f04d9906b230734f0f1715c6403aa5fabcae3cadcf47ac048f896b14335a7f8",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/gramatica.mjs",
+    "sha256": "212d2f16636e16080391297c1fa1ca393c0a8d702f85f537390a2fe800cdac26",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/lexicon/dados.mjs",
+    "sha256": "4085a88f1e717a4ee72cfc5af009564415ea4af282031252e3b295b6beb3576b",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/lexicon/frequencia-br.mjs",
+    "sha256": "e6e7fafeb8d8a767ddcc8a077a7ee6d353d188a88945894d6c9dac5a20a498c1",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/motor-040.mjs",
+    "sha256": "ca517a464cbb391ddec8536fb118939ecfb8b7ef7c17e3ba23e062e5bca80e65",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/motor-legado.mjs",
+    "sha256": "3e576fe662a2280f68e4081c4f79ebb2e838c773a06c1e762be8ef9e83ebbc6a",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/motor.mjs",
+    "sha256": "04a48f326bce162760e83f0f403a2d74469808207b8a024113113f4acbab1139",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/operacoes-contextuais.mjs",
+    "sha256": "67592846442eb67cb6497e7f953e4d4d4824965aa0bd45dba8e3f56a2e07b15e",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/operacoes.mjs",
+    "sha256": "90c09e82284bd6729ddc26c45cf54423b6816b88aefad0137af714c86c867584",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/profissional-050.mjs",
+    "sha256": "be5a351f7507bac5090ab189ed29cfc4502315a3800491af7e2163f8d51ad715",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/raciocinio-060.mjs",
+    "sha256": "aa29ccb10edd32d465baadfde109977725bcc88f4202f01ff66bd26c4c456237",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/rede.mjs",
+    "sha256": "4c947d9fb7366ae23a311f10acf553f8a7a69351c60c6821559008161146690f",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.0",
+    "file": "Engines/0.6.0/repertorio-extra-050.mjs",
+    "sha256": "d133ac452e6fed2e37a70bac7c98e472e598f91f92f2a6d12ec46868f332d21b",
+    "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
   }
 ]

@@ -10,7 +10,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test original engines and bundles
-        run: node Tests/test.mjs
+        run: |
+          node Tests/test.mjs
+          node Engines/0.6.0/teste-expansao.mjs
+          node Engines/0.6.0/teste-lexical.mjs
       - name: Test all engines on Apple JavaScriptCore
         run: |
           set -euo pipefail
@@ -27,6 +30,7 @@ jobs:
           xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios17.0 -sdk "$SDK" Sources/*.swift -framework SwiftUI -framework UIKit -framework JavaScriptCore -o "$APP/QuaseSentido"
           cp Info.plist "$APP/Info.plist"
           cp Resources/engine-*.js Resources/glossary.json "$APP/"
+          cp -R Resources/LexicalLicenses "$APP/"
           mkdir -p /tmp/qs-assets.xcassets/AppIcon.appiconset
           printf '{"info":{"author":"xcode","version":1}}' > /tmp/qs-assets.xcassets/Contents.json
           printf '{"images":[{"filename":"Icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > /tmp/qs-assets.xcassets/AppIcon.appiconset/Contents.json
