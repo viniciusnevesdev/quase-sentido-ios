@@ -5,8 +5,8 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: xcode-27
-    timeout-minutes: 8
+    runs-on: macos-15
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - name: Test original engines and bundles
@@ -14,11 +14,16 @@ jobs:
           node Tests/test.mjs
           node Engines/0.6.0/teste-expansao.mjs
           node Engines/0.6.0/teste-lexical.mjs
+          node Tests/feedback.mjs
       - name: Test all engines on Apple JavaScriptCore
         run: |
           set -euo pipefail
           xcrun swiftc -O Sources/Engine.swift Tests/JavaScriptCoreCheck.swift -framework JavaScriptCore -o /tmp/qs-jscheck
           /tmp/qs-jscheck "$PWD/Resources"
+      - name: Test persistent editor drafts
+        run: |
+          xcrun swiftc Sources/EditorDrafts.swift Tests/EditorDraftCheck.swift -o /tmp/qs-editcheck
+          /tmp/qs-editcheck
       - name: Compile native SwiftUI app
         shell: bash
         run: |
@@ -27,7 +32,7 @@ jobs:
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           APP="Payload/QuaseSentido.app"
           mkdir -p "$APP"
-          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios17.0 -sdk "$SDK" Sources/*.swift -framework SwiftUI -framework UIKit -framework JavaScriptCore -o "$APP/QuaseSentido"
+          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios17.0 -sdk "$SDK" Sources/*.swift -framework SwiftUI -framework UIKit -framework JavaScriptCore -framework NaturalLanguage -framework UniformTypeIdentifiers -o "$APP/QuaseSentido"
           cp Info.plist "$APP/Info.plist"
           cp Resources/engine-*.js Resources/glossary.json "$APP/"
           cp -R Resources/LexicalLicenses "$APP/"

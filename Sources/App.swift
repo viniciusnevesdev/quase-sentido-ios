@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import Foundation
 
-private let accent = Color(red: 0.40, green: 0.36, blue: 0.85)
+private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
 private func lines(_ s: String) -> [String] {
     s.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
 }
@@ -33,8 +33,8 @@ struct Draft: Codable, Equatable {
             d["obrigatorios"] = unique(lines(mandatory) + [color,effect,finish].map(clean).filter { !$0.isEmpty })
         }
         if contextType == "textoBase" { d["textoBase"] = context } else { d["palavras"] = lines(context) }
-        if ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0"].contains(version) { d["nexo"] = nexus }
-        if ["0.5.5","0.6.0"].contains(version) { d["estilo"] = style; d["associacoes"] = try NativeEngine.object(associations) }
+        if ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1"].contains(version) { d["nexo"] = nexus }
+        if ["0.5.5","0.6.0","0.6.1"].contains(version) { d["estilo"] = style; d["associacoes"] = try NativeEngine.object(associations) }
         return d
     }
 }
@@ -44,11 +44,13 @@ struct CaptionEntry: Codable, Identifiable, Equatable {
     var favorite = false
 }
 struct StoredState: Codable {
-    var engine = "0.6.0", draft = Draft()
+    var engine = "0.6.1", draft = Draft()
     var products: [String] = [], shapes = ["quadrado","oval","amendoado","bailarina","stiletto","redondo"]
     var associations: [Association] = []
     var history: [CaptionEntry] = []
     var variation: [String:[String]] = [:]
+    var evaluations: [FeedbackRecord]? = nil
+    var learningEnabled: Bool? = nil
 }
 @MainActor final class Store: ObservableObject {
     @Published var state = StoredState()
@@ -67,14 +69,14 @@ struct StoredState: Codable {
             if FileManager.default.fileExists(atPath: file.path) { state = try JSONDecoder().decode(StoredState.self, from: Data(contentsOf: file)) }
         } catch { storageHealthy = false; self.error = "Não foi possível abrir os dados locais. O arquivo original será preservado. \(error.localizedDescription)" }
     }
-    @discardableResult func persist(_ value: StoredState? = nil) -> Bool {
-        guard storageHealthy else { error = "Armazenamento indisponível. Os dados originais não foram sobrescritos."; return false }
+    @discardableResult func persist(_ value: StoredState? = nil, reportError: Bool = true) -> Bool {
+        guard storageHealthy else { if reportError { error = "Armazenamento indisponível. Os dados originais não foram sobrescritos." }; return false }
         do {
             let next = value ?? state
             try JSONEncoder().encode(next).write(to: file, options: .atomic)
             if value != nil { state = next }
             return true
-        } catch { self.error = "Falha ao salvar: \(error.localizedDescription)"; return false }
+        } catch { if reportError { self.error = "Falha ao salvar: \(error.localizedDescription)" }; return false }
     }
     func invalidate() { revision = UUID(); results = []; status = "" }
     func newDraft() {
@@ -93,11 +95,17 @@ struct StoredState: Codable {
             let data = try d.input(version: v, associations: a)
             var publicInput = data; publicInput.removeValue(forKey: "associacoes")
             let inputJSON = String(decoding: try JSONSerialization.data(withJSONObject: publicInput, options: [.sortedKeys]), as: UTF8.self)
+            let training: [[String:Any]] = (state.learningEnabled ?? true) && v == "0.6.1" ? feedbackRecords.reversed().compactMap { record in
+                guard let metadata = try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)), ["0.6.0","0.6.1"].contains(record.entry.engine) else {return nil}
+                return ["verdict":record.verdict.rawValue,"reasons":record.reasons,"metadata":metadata]
+            } : []
+            let trainingData = try JSONSerialization.data(withJSONObject:training)
             let payload = String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self)
             let response = try await Task.detached(priority: .userInitiated) {
                 let input = try JSONSerialization.jsonObject(with: Data(payload.utf8))
                 let past = try h.map { try JSONSerialization.jsonObject(with: Data($0.utf8)) }
-                return try NativeEngine.call(v, "run", [input,past,NSNull()])
+                let feedback = try JSONSerialization.jsonObject(with:trainingData)
+                return try NativeEngine.call(v, "run", [input,past,NSNull(),feedback])
             }.value
             guard revision == token else { return }
             guard let rows = try JSONSerialization.jsonObject(with: Data(response.utf8)) as? [[String: Any]], rows.count == 3 else {
@@ -136,12 +144,12 @@ struct StoredState: Codable {
         var next = state; next.products = try validated(products); next.shapes = try validated(shapes)
         next.draft.selected = next.draft.selected.filter { next.products.contains($0) }
         if !next.shapes.contains(next.draft.shape) { next.draft.shape = "" }
-        if persist(next) { invalidate() } else { throw EngineFailure(message: "Catálogo não salvo.") }
+        if persist(next, reportError:false) { invalidate() } else { throw EngineFailure(message: "Não foi possível gravar o catálogo. Rascunho preservado.") }
     }
     func setAssociations(_ rows: [Association]) throws {
         let raw = try NativeEngine.call("0.5.5","validateAssociations",[try NativeEngine.object(rows)])
         var next = state; next.associations = try JSONDecoder().decode([Association].self,from:Data(raw.utf8))
-        if persist(next) { invalidate() } else { throw EngineFailure(message: "Associações não salvas.") }
+        if persist(next, reportError:false) { invalidate() } else { throw EngineFailure(message: "Não foi possível gravar as associações. Rascunho preservado.") }
     }
     func importAssociations(_ raw: String) throws {
         let json = try NativeEngine.call("0.5.5","importAssociations",[raw])
@@ -151,6 +159,20 @@ struct StoredState: Codable {
     func exportAssociations() throws -> String {
         try NativeEngine.call("0.5.5","exportAssociations",[try NativeEngine.object(state.associations)])
     }
+    var feedbackRecords: [FeedbackRecord] { (state.evaluations ?? []).sorted{$0.date>$1.date} }
+    func feedback(_ id: UUID) -> FeedbackRecord? { state.evaluations?.first{$0.id==id} }
+    func rate(_ entry: CaptionEntry, verdict: Verdict) {
+        var record=feedback(entry.id) ?? FeedbackRecord(entry:entry,verdict:verdict)
+        if record.verdict != verdict {record.reasons=[]}
+        record.verdict=verdict;record.date=Date();saveFeedback(record)
+    }
+    func saveFeedback(_ record: FeedbackRecord) {
+        var next=state
+        next.evaluations=(next.evaluations ?? []).filter{$0.id != record.id}+[record]
+        persist(next)
+    }
+    func clearFeedback() {var next=state;next.evaluations=[];persist(next)}
+    func setLearning(_ value: Bool) {var next=state;next.learningEnabled=value;persist(next)}
     func clearVariation() { var next = state; next.variation = [:]; if persist(next) { invalidate() } }
 }
 
@@ -181,11 +203,23 @@ struct GeneratorView: View {
     @State private var showProducts = false
     private var v: String { store.state.engine }
     private var legacy: Bool { v == "original" }
-    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0"].contains(v) }
+    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1"].contains(v) }
     var body: some View {
+        ScrollViewReader { proxy in
         Form {
             Section {
-                Text("A legenda pode até fazer sentido.").font(.subheadline).foregroundStyle(.secondary)
+                VStack(alignment:.leading,spacing:7) {
+                    HStack(spacing:6) {
+                        Image(systemName:"sparkle").foregroundStyle(accent)
+                        Text("ESTÚDIO DE LEGENDAS").font(.caption2.weight(.semibold)).tracking(1.5).foregroundStyle(.secondary)
+                        Spacer()
+                        Text(v=="original" ? "Original" : "Motor "+v).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    Text("Quase Sentido").font(.system(.largeTitle,design:.rounded).weight(.semibold)).foregroundStyle(.primary)
+                    Text("O assunto é seu. O resto é quase sentido.").font(.subheadline).foregroundStyle(.secondary)
+                }.padding(.vertical,8)
+                .accessibilityElement(children:.combine)
+
                 if legacy {
                     TextField("Tema",text:$store.state.draft.context,axis:.vertical).lineLimit(2...5).focused($focused)
                     Picker("Estilo",selection:$store.state.draft.legacyStyle) { Text("Jornalístico").tag("news");Text("Fofoca").tag("gossip");Text("Institucional").tag("institution");Text("Acadêmico").tag("academic");Text("Informal").tag("casual") }
@@ -218,14 +252,18 @@ struct GeneratorView: View {
                 Section("Contexto") {
                     Picker("Entrada",selection:$store.state.draft.contextType) { Text("Palavras / frases").tag("palavras");Text("Texto-base").tag("textoBase") }.pickerStyle(.segmented)
                     TextField(store.state.draft.contextType == "palavras" ? "Uma palavra ou frase por linha" : "Escreva seu texto-base",text:$store.state.draft.context,axis:.vertical).lineLimit(3...8).focused($focused)
-                    DisclosureGroup("Mais informações") {
-                        TextField("Termos obrigatórios, um por linha",text:$store.state.draft.mandatory,axis:.vertical).lineLimit(2...5).focused($focused)
-                        TextField("Até 5 menções, uma por linha",text:$store.state.draft.mentions,axis:.vertical).lineLimit(2...5).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
+                    VStack(alignment:.leading,spacing:4){
+                        Text("Termos obrigatórios").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        TextField("Uma expressão por linha",text:$store.state.draft.mandatory,axis:.vertical).lineLimit(2...5).focused($focused)
+                    }
+                    VStack(alignment:.leading,spacing:4){
+                        Text("Menções · até 5").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        TextField("@perfil",text:$store.state.draft.mentions,axis:.vertical).lineLimit(1...5).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
                     }
                 }
             }
             Section("Humor e extensão") {
-                if ["0.5.5","0.6.0"].contains(v) {
+                if ["0.5.5","0.6.0","0.6.1"].contains(v) {
                     VStack(alignment:.leading,spacing:8) {
                         HStack { Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit() }
                         Slider(value:Binding(get:{Double(store.state.draft.style)},set:{store.state.draft.style=Int($0)}),in:1...5,step:1).accessibilityLabel("Estilo humorístico").accessibilityValue("\(store.state.draft.style) de 5")
@@ -243,23 +281,55 @@ struct GeneratorView: View {
                 }
                 Picker("Extensão",selection:$store.state.draft.length) { Text("Curta").tag("curta");Text("Média").tag("media");Text("Longa").tag("longa") }.pickerStyle(.segmented)
             }
-            Section {
-                Button {
-                    focused=false; Task { await store.generate() }
-                } label: {
-                    HStack { Spacer(); if store.busy { ProgressView() };Label(store.results.isEmpty ? "Gerar 3 legendas" : "Gerar 3 novas legendas",systemImage:"wand.and.stars");Spacer() }.font(.headline).padding(.vertical,7)
-                }.buttonStyle(.borderedProminent).listRowBackground(Color.clear).disabled(store.busy)
-                if !store.status.isEmpty { Text(store.status).font(.footnote).foregroundStyle(.secondary) }
-            }
             if !store.results.isEmpty {
-                ForEach(store.results) { entry in Section("Opção \(entry.option)") { CaptionRow(entry:entry) } }
+                Section {
+                    HStack {
+                        VStack(alignment:.leading,spacing:3){
+                            Text("Suas legendas").font(.title3.weight(.semibold))
+                            Text("Avalie com um toque para personalizar o motor.").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("3").font(.title2.monospacedDigit()).foregroundStyle(accent)
+                    }.id("results")
+                }.listRowBackground(Color.clear)
+                ForEach(store.results) { entry in Section { CaptionRow(entry:entry) } }
             }
         }
-        .navigationTitle("Quase Sentido")
-        .toolbar { ToolbarItem(placement:.topBarTrailing){Button("Novo",systemImage:"square.and.pencil"){focused=false;store.newDraft()}} }
+        .scrollContentBackground(.hidden)
+        .background(LinearGradient(colors:[accent.opacity(0.09),Color(uiColor:.systemGroupedBackground),Color(uiColor:.systemGroupedBackground)],startPoint:.topTrailing,endPoint:.bottomLeading))
+        .safeAreaInset(edge:.bottom,spacing:0){
+            if !focused{
+                VStack(spacing:6){
+                    if !store.status.isEmpty{Text(store.status).font(.caption).foregroundStyle(.secondary)}
+                    Button {
+                        focused=false
+                        Task{await store.generate()}
+                    }label:{
+                        HStack(spacing:8){
+                            if store.busy {ProgressView().tint(.white)}
+                            else {Image(systemName:"wand.and.stars")}
+                            Text(store.busy ? "Gerando..." : store.results.isEmpty ? "Gerar 3 legendas":"Gerar 3 novas legendas").font(.headline)
+                        }.frame(maxWidth:.infinity,minHeight:50)
+                         .foregroundStyle(.white)
+                         .background(LinearGradient(colors:[accent,Color(red:0.32,green:0.39,blue:0.78)],startPoint:.leading,endPoint:.trailing),in:RoundedRectangle(cornerRadius:16))
+                    }.buttonStyle(.plain).disabled(store.busy).opacity(store.busy ? 0.75:1)
+                }.padding(.horizontal,20).padding(.vertical,9)
+                 .background(.regularMaterial)
+                 .overlay(alignment:.top){Rectangle().fill(.white.opacity(0.16)).frame(height:1)}
+            }
+        }
+        .onChange(of:store.results.map(\.id)){_,ids in
+            if !ids.isEmpty{withAnimation(.easeInOut(duration:0.3)){proxy.scrollTo("results",anchor:.top)}}
+        }
+        .navigationTitle("Gerar").navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement:.topBarTrailing){Button("Novo",systemImage:"square.and.pencil"){focused=false;store.newDraft()}}
+            ToolbarItemGroup(placement:.keyboard){Spacer();Button("Concluir"){focused=false}}
+        }
         .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented:$showProducts){NavigationStack{ProductsView()}}
         .sheet(isPresented:$showCatalog){NavigationStack{CatalogView()}}
+        }
     }
 }
 struct ProductsView: View {
@@ -285,7 +355,12 @@ struct CaptionRow: View {
     @State private var copied=false
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text(entry.text).font(.body).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+            HStack {
+                Text("OPÇÃO \(entry.option)").font(.caption2.weight(.semibold)).tracking(1).foregroundStyle(accent)
+                Spacer()
+                Text("Motor \(entry.engine)").font(.caption2).foregroundStyle(.secondary)
+            }
+            Text(entry.text).font(.body).lineSpacing(4).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
             HStack {
                 Button {store.copy(entry.text);copied=true} label:{Label(copied ? "Copiado" : "Copiar",systemImage:copied ? "checkmark" : "doc.on.doc")}.buttonStyle(.bordered).sensoryFeedback(.success,trigger:copied)
                 Spacer()
@@ -293,8 +368,13 @@ struct CaptionRow: View {
                 Button {store.toggle(entry.id)} label:{Image(systemName:store.isFavorite(entry.id) ? "heart.fill" : "heart")}.accessibilityLabel(store.isFavorite(entry.id) ? "Remover favorito" : "Favoritar")
                 Button {evaluation=true} label:{Image(systemName:"square.and.pencil")}.accessibilityLabel("Avaliar legenda")
             }.buttonStyle(.borderless)
-            Text("Motor \(entry.engine)").font(.caption2).foregroundStyle(.secondary)
-        }.padding(.vertical,5).sheet(isPresented:$evaluation){NavigationStack{EvaluationView(entry:entry)}}
+            Divider()
+            QuickRating(entry:entry)
+            if let rating=store.feedback(entry.id) {
+                Button(rating.verdict == .good ? "Adicionar observação" : "Informar motivo",systemImage:"slider.horizontal.3"){evaluation=true}
+                    .font(.footnote).buttonStyle(.borderless)
+            }
+        }.padding(.vertical,9).sheet(isPresented:$evaluation){NavigationStack{EvaluationView(entry:entry)}}
     }
 }
 struct ArchiveView: View {
@@ -314,47 +394,92 @@ struct EvaluationView: View {
     @EnvironmentObject var store: Store
     @Environment(\.dismiss) var dismiss
     let entry: CaptionEntry
-    @State private var correction=""
-    @State private var note=""
-    @State private var copied=false
+    @State private var verdict: Verdict = .fair
+    @State private var reasons: Set<String> = []
+    @State private var correction = ""
+    @State private var note = ""
+    @State private var loaded = false
     var body: some View {
         Form {
-            Section("Original"){Text(entry.text).foregroundStyle(.secondary)}
-            Section("Como você escreveria?"){TextEditor(text:$correction).frame(minHeight:140)}
-            Section("Observação opcional"){TextField("O que deve melhorar?",text:$note,axis:.vertical).lineLimit(3...8)}
-            Section {
-                Button(copied ? "Avaliação copiada" : "Copiar avaliação completa",systemImage:"doc.on.doc") {
-                    do {
-                        let input=try JSONSerialization.jsonObject(with:Data(entry.input.utf8))
-                        let metadata=try JSONSerialization.jsonObject(with:Data(entry.raw.utf8))
-                        let package:[String:Any]=["schema":"quase-sentido.avaliacao.v1","id":entry.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:Date()),"projeto":"Quase Sentido","motor":entry.engine,"app":"iOS "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.2.0"),"opcao":entry.option,"entrada":input,"original":entry.text,"corrigido":correction,"observacao":note,"metadados":metadata,"protocolo":"Preservar original e parâmetros, distinguir preferência de defeito, identificar regra e mecanismo, validar regressões e registrar aprovação separadamente."]
-                        store.copy(String(decoding:try JSONSerialization.data(withJSONObject:package,options:[.prettyPrinted,.sortedKeys]),as:UTF8.self));copied=true
-                    } catch {store.error=error.localizedDescription}
-                }.disabled(clean(correction).isEmpty)
+            Section("Avaliação") {
+                Picker("Avaliação",selection:$verdict){ForEach(Verdict.allCases){v in Text(v.rawValue).tag(v)}}.pickerStyle(.segmented)
             }
-        }.navigationTitle("Avaliar").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}}.onAppear{if correction.isEmpty{correction=entry.text}}
+            Section("Motivos opcionais") {
+                ForEach(FeedbackReasons.all,id:\.self){reason in
+                    Button {if reasons.contains(reason){reasons.remove(reason)}else{reasons.insert(reason)}} label:{
+                        HStack{Text(reason).foregroundStyle(.primary);Spacer();if reasons.contains(reason){Image(systemName:"checkmark").foregroundStyle(accent)}}
+                    }.buttonStyle(.plain)
+                }
+            }
+            Section("Original"){Text(entry.text).foregroundStyle(.secondary).textSelection(.enabled)}
+            Section("Correção opcional"){TextField("Como você escreveria?",text:$correction,axis:.vertical).lineLimit(3...10)}
+            Section("Observação opcional"){TextField("O que deve melhorar?",text:$note,axis:.vertical).lineLimit(2...8)}
+        }.navigationTitle("Avaliar legenda").navigationBarTitleDisplayMode(.inline)
+         .toolbar {ToolbarItem(placement:.confirmationAction){Button("Salvar"){save();dismiss()}};ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}}
+         .onAppear{guard !loaded else{return};if let r=store.feedback(entry.id){verdict=r.verdict;reasons=Set(r.reasons);correction=r.correction;note=r.note};loaded=true}
+         .onChange(of:verdict){_,_ in if loaded{save()}}
+         .onChange(of:reasons){_,_ in if loaded{save()}}
+         .onChange(of:correction){_,_ in if loaded{save()}}
+         .onChange(of:note){_,_ in if loaded{save()}}
     }
+    private func save(){store.saveFeedback(FeedbackRecord(entry:entry,verdict:verdict,reasons:reasons.sorted(),correction:correction,note:note))}
 }
 struct CatalogView: View {
     @EnvironmentObject var store:Store
     @Environment(\.dismiss) var dismiss
-    @State private var products=""
-    @State private var shapes=""
+    @State private var buffer=EditorBuffer()
+    @State private var errors:[String]=[]
+    @State private var loaded=false
+    @State private var discard=false
+    private let draftID="catalog"
+    private var original:EditorBuffer {EditorBuffer(first:store.state.products.joined(separator:"\n"),second:store.state.shapes.joined(separator:"\n"))}
+    private func binding(_ path:WritableKeyPath<EditorBuffer,String>)->Binding<String> {
+        Binding(get:{buffer[keyPath:path]},set:{value in buffer[keyPath:path]=value;EditorDrafts.save(buffer,id:draftID);errors=[]})
+    }
     var body: some View {
         Form {
-            Section("Produtos, um por linha"){TextEditor(text:$products).frame(minHeight:150)}
-            Section("Formatos, um por linha"){TextEditor(text:$shapes).frame(minHeight:130)}
-            Section {Text("Somente produtos e formatos selecionados entram na geração.").font(.footnote).foregroundStyle(.secondary)}
+            if !errors.isEmpty { DraftNotice(errors:errors) }
+            Section("Produtos · um por linha"){
+                TextEditor(text:binding(\.first)).frame(minHeight:170)
+                Text("\(lines(buffer.first).count) itens").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Formatos · um por linha"){
+                TextEditor(text:binding(\.second)).frame(minHeight:130)
+                Text("\(lines(buffer.second).count) itens").font(.caption).foregroundStyle(.secondary)
+            }
+            if errors.isEmpty { DraftNotice(errors:[]) }
+            Section {
+                Button("Trocar traços separadores por /",systemImage:"wand.and.stars"){
+                    buffer.first=EditorChecks.replaceSeparators(buffer.first);buffer.second=EditorChecks.replaceSeparators(buffer.second)
+                    EditorDrafts.save(buffer,id:draftID);errors=[]
+                }.disabled(EditorChecks.replaceSeparators(buffer.first)==buffer.first && EditorChecks.replaceSeparators(buffer.second)==buffer.second)
+                Text("A troca é opcional. Hífens internos dos nomes não são modificados.").font(.caption).foregroundStyle(.secondary)
+                Button("Copiar rascunho",systemImage:"doc.on.doc"){store.copy("Produtos:\n"+buffer.first+"\n\nFormatos:\n"+buffer.second)}
+                Button("Descartar rascunho",role:.destructive){discard=true}
+            }
         }.navigationTitle("Catálogo").navigationBarTitleDisplayMode(.inline)
-            .toolbar{ToolbarItem(placement:.confirmationAction){Button("Salvar"){do{try store.catalog(products:products,shapes:shapes);dismiss()}catch{store.error=error.localizedDescription}}}}
-            .onAppear{products=store.state.products.joined(separator:"\n");shapes=store.state.shapes.joined(separator:"\n")}
+         .toolbar{
+            ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}
+            ToolbarItem(placement:.confirmationAction){Button("Salvar"){save()}}
+         }
+         .onAppear{if !loaded{buffer=EditorDrafts.load(draftID,fallback:original);loaded=true}}
+         .confirmationDialog("Descartar alterações não salvas?",isPresented:$discard,titleVisibility:.visible){
+            Button("Descartar",role:.destructive){EditorDrafts.clear(draftID);buffer=original;errors=[]}
+            Button("Cancelar",role:.cancel){}
+         } message:{Text("O catálogo salvo anteriormente será mantido.")}
+    }
+    private func save(){
+        EditorDrafts.save(buffer,id:draftID)
+        errors=EditorChecks.items(buffer.first,label:"Produtos",max:500,length:1500)+EditorChecks.items(buffer.second,label:"Formatos",max:500,length:1500)
+        guard errors.isEmpty else{return}
+        do{try store.catalog(products:buffer.first,shapes:buffer.second);EditorDrafts.clear(draftID);dismiss()}
+        catch{errors=[error.localizedDescription]}
     }
 }
 struct AssociationsView: View {
     @EnvironmentObject var store:Store
     @State private var editing: Association?
     @State private var importing=false
-    @State private var importText=""
     @State private var message=""
     var body: some View {
         List {
@@ -363,41 +488,120 @@ struct AssociationsView: View {
                 ForEach(store.state.associations){a in
                     Button {editing=a} label:{VStack(alignment:.leading){Text(a.termo).foregroundStyle(.primary);Text(a.associacoes.joined(separator:", ")).font(.subheadline).foregroundStyle(.secondary)}}
                 }.onDelete{idx in var a=store.state.associations;a.remove(atOffsets:idx);do{try store.setAssociations(a)}catch{store.error=error.localizedDescription}}
-                Button("Adicionar associação",systemImage:"plus"){editing=Association()}
+                Button(EditorDrafts.exists("association.new") ? "Continuar nova associação" : "Adicionar associação",systemImage:"plus"){editing=Association()}
             }
             Section("Transferir catálogo") {
                 Button("Copiar JSON",systemImage:"doc.on.doc"){do{store.copy(try store.exportAssociations());message="Catálogo copiado."}catch{store.error=error.localizedDescription}}
-                Button("Importar e mesclar",systemImage:"square.and.arrow.down"){importText="";importing=true}
+                Button("Importar e mesclar",systemImage:"square.and.arrow.down"){importing=true}
                 if !message.isEmpty {Text(message).font(.footnote).foregroundStyle(.secondary)}
             }
-            Section {Text("As relações alimentam os motores 0.5.5 e 0.6.0. Notas de significado e preferência são guardadas para revisão humana.").font(.footnote).foregroundStyle(.secondary)}
+            Section {Text("As relações alimentam os motores 0.5.5, 0.6.0 e 0.6.1. Notas de significado e preferência são guardadas para revisão humana.").font(.footnote).foregroundStyle(.secondary)}
         }.navigationTitle("Associações")
         .sheet(item:$editing){a in NavigationStack{AssociationEditor(original:a)}}
-        .sheet(isPresented:$importing){NavigationStack{Form{Section("JSON exportado"){TextEditor(text:$importText).frame(minHeight:240)};Text("Termos com o mesmo nome serão substituídos.").foregroundStyle(.secondary)}.navigationTitle("Importar").toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancelar"){importing=false}};ToolbarItem(placement:.confirmationAction){Button("Mesclar"){do{try store.importAssociations(importText);importing=false;message="Catálogo mesclado."}catch{store.error=error.localizedDescription}}.disabled(clean(importText).isEmpty)}}}}
+        .sheet(isPresented:$importing){NavigationStack{AssociationImportView()}}
+    }
+}
+struct AssociationImportView: View {
+    @EnvironmentObject var store:Store
+    @Environment(\.dismiss) var dismiss
+    @State private var buffer=EditorBuffer()
+    @State private var loaded=false
+    @State private var errors:[String]=[]
+    @State private var discard=false
+    private let draftID="association.import"
+    var body: some View {
+        Form{
+            if !errors.isEmpty { DraftNotice(errors:errors) }
+            Section("JSON exportado"){
+                TextEditor(text:Binding(get:{buffer.first},set:{buffer.first=$0;EditorDrafts.save(buffer,id:draftID);errors=[]})).frame(minHeight:240)
+                Text("Termos com o mesmo nome serão substituídos.").font(.footnote).foregroundStyle(.secondary)
+            }
+            if errors.isEmpty { DraftNotice(errors:[]) }
+            Section{
+                Button("Copiar rascunho",systemImage:"doc.on.doc"){store.copy(buffer.first)}
+                Button("Descartar rascunho",role:.destructive){discard=true}
+            }
+        }.navigationTitle("Importar").navigationBarTitleDisplayMode(.inline)
+         .toolbar{
+            ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}
+            ToolbarItem(placement:.confirmationAction){Button("Mesclar"){save()}.disabled(buffer.first.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)}
+         }
+         .onAppear{if !loaded{buffer=EditorDrafts.load(draftID,fallback:EditorBuffer());loaded=true}}
+         .confirmationDialog("Descartar rascunho de importação?",isPresented:$discard){Button("Descartar",role:.destructive){EditorDrafts.clear(draftID);buffer=EditorBuffer();errors=[]};Button("Cancelar",role:.cancel){}}
+    }
+    private func save(){
+        EditorDrafts.save(buffer,id:draftID);errors=[]
+        do{
+            let json=try JSONSerialization.jsonObject(with:Data(buffer.first.utf8))
+            if let obj=json as? [String:Any],let rows=obj["registros"] as? [[String:Any]]{
+                for (i,row) in rows.enumerated(){
+                    if let term=row["termo"] as? String {errors += EditorChecks.items(term,label:"Registro \(i+1), termo",max:1,length:120,association:true)}
+                    if let relations=row["associacoes"] as? [String] {errors += EditorChecks.items(relations.joined(separator:"\n"),label:"Registro \(i+1), relações",max:12,length:120,association:true)}
+                }
+            }
+            guard errors.isEmpty else{return}
+            try store.importAssociations(buffer.first);EditorDrafts.clear(draftID);dismiss()
+        }catch{errors=[error.localizedDescription]}
     }
 }
 struct AssociationEditor: View {
     @EnvironmentObject var store:Store
     @Environment(\.dismiss) var dismiss
     let original:Association
-    @State private var term=""
-    @State private var relations=""
-    @State private var meaning=""
-    @State private var guidance=""
-    var body: some View {
-        Form {
-            Section("Termo"){TextField("Ex.: Magnético",text:$term)}
-            Section("Relações, uma por linha"){TextEditor(text:$relations).frame(minHeight:120)}
-            Section("Notas opcionais"){TextField("Significado técnico",text:$meaning,axis:.vertical);TextField("Preferência criativa",text:$guidance,axis:.vertical)}
+    @State private var buffer=EditorBuffer()
+    @State private var errors:[String]=[]
+    @State private var loaded=false
+    @State private var discard=false
+    private var draftID:String{original.termo.isEmpty ? "association.new":"association."+original.id}
+    private var initial:EditorBuffer{EditorBuffer(first:original.termo,second:original.associacoes.joined(separator:"\n"),third:original.significado,fourth:original.orientacao)}
+    private func binding(_ path:WritableKeyPath<EditorBuffer,String>)->Binding<String>{
+        Binding(get:{buffer[keyPath:path]},set:{value in buffer[keyPath:path]=value;EditorDrafts.save(buffer,id:draftID);errors=[]})
+    }
+    var body:some View{
+        Form{
+            if !errors.isEmpty { DraftNotice(errors:errors) }
+            Section("Termo"){TextField("Ex.: Magnético",text:binding(\.first))}
+            Section("Relações · uma por linha"){
+                TextEditor(text:binding(\.second)).frame(minHeight:140)
+                Text("\(lines(buffer.second).count) de 12 relações").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Notas opcionais"){TextField("Significado técnico",text:binding(\.third),axis:.vertical);TextField("Preferência criativa",text:binding(\.fourth),axis:.vertical)}
+            if errors.isEmpty { DraftNotice(errors:[]) }
+            Section{
+                Button("Trocar traços separadores por /",systemImage:"wand.and.stars"){
+                    buffer.first=EditorChecks.replaceSeparators(buffer.first);buffer.second=EditorChecks.replaceSeparators(buffer.second)
+                    EditorDrafts.save(buffer,id:draftID);errors=[]
+                }.disabled(EditorChecks.replaceSeparators(buffer.first)==buffer.first && EditorChecks.replaceSeparators(buffer.second)==buffer.second)
+                Button("Copiar rascunho",systemImage:"doc.on.doc"){store.copy([buffer.first,buffer.second,buffer.third,buffer.fourth].joined(separator:"\n\n"))}
+                Button("Descartar rascunho",role:.destructive){discard=true}
+            }
         }.navigationTitle("Associação").navigationBarTitleDisplayMode(.inline)
-            .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancelar"){dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Salvar"){
-                let row=Association(termo:term,associacoes:lines(relations),significado:meaning,orientacao:guidance)
-                if store.state.associations.contains(where:{$0.id==row.id && $0.id != original.id}){store.error="Já existe uma associação com esse termo.";return}
-                do{try store.setAssociations(store.state.associations.filter{$0.id != original.id}+[row]);dismiss()}catch{store.error=error.localizedDescription}
-            }.disabled(clean(term).isEmpty || lines(relations).isEmpty)}}
-            .onAppear{term=original.termo;relations=original.associacoes.joined(separator:"\n");meaning=original.significado;guidance=original.orientacao}
+         .toolbar{
+            ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}
+            ToolbarItem(placement:.confirmationAction){Button("Salvar"){save()}}
+         }
+         .onAppear{if !loaded{buffer=EditorDrafts.load(draftID,fallback:initial);loaded=true}}
+         .confirmationDialog("Descartar alterações não salvas?",isPresented:$discard,titleVisibility:.visible){
+            Button("Descartar",role:.destructive){EditorDrafts.clear(draftID);buffer=initial;errors=[]}
+            Button("Cancelar",role:.cancel){}
+         }
+    }
+    private func save(){
+        EditorDrafts.save(buffer,id:draftID)
+        errors=EditorChecks.items(buffer.first,label:"Termo",max:1,length:120,association:true)+EditorChecks.items(buffer.second,label:"Relações",max:12,length:120,association:true)
+        let row=Association(termo:clean(buffer.first),associacoes:lines(buffer.second),significado:buffer.third,orientacao:buffer.fourth)
+        if row.termo.isEmpty{errors.append("Informe um termo.")}
+        if row.associacoes.isEmpty{errors.append("Informe pelo menos uma relação.")}
+        if row.associacoes.contains(where:{key($0)==key(row.termo)}){errors.append("Uma associação repete o próprio termo.")}
+        if buffer.third.utf16.count>600{errors.append("Significado técnico: limite de 600 caracteres.")}
+        if buffer.fourth.utf16.count>600{errors.append("Preferência criativa: limite de 600 caracteres.")}
+        if store.state.associations.contains(where:{$0.id==row.id && $0.id != original.id}){errors.append("Já existe uma associação com esse termo.")}
+        guard errors.isEmpty else{return}
+        do{try store.setAssociations(store.state.associations.filter{$0.id != original.id}+[row]);EditorDrafts.clear(draftID);dismiss()}
+        catch{errors=[error.localizedDescription]}
     }
 }
+
 struct GlossaryItem: Codable { let type:String;let text:String }
 struct GlossaryView: View {
     @State private var items:[GlossaryItem]=[]
@@ -413,8 +617,12 @@ struct SettingsView: View {
     var body:some View {
         Form {
             Section("Geração") {
-                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.0" ? " · Experimental" : v=="0.5.5" ? " · Anterior" : "")).tag(v)}}
-                Text("Cada versão mantém seu próprio código e histórico de variação. Os controles se adaptam ao motor escolhido.").font(.footnote).foregroundStyle(.secondary)
+                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.1" ? " · Adaptativo" : v=="0.6.0" ? " · Experimental" : "")).tag(v)}}
+                Text("Selecione 0.6.1 para usar aprendizado local. A escolha anterior é preservada na atualização.").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Avaliação e aprendizado") {
+                NavigationLink {FeedbackCenter()} label:{Label("Minhas avaliações",systemImage:"hand.thumbsup")}
+                NavigationLink {SemanticLabView()} label:{Label("Laboratório semântico",systemImage:"point.3.connected.trianglepath.dotted")}
             }
             Section("Personalização") {
                 NavigationLink {CatalogView()} label:{Label("Catálogo de produtos e formatos",systemImage:"list.bullet.rectangle")}
@@ -427,7 +635,7 @@ struct SettingsView: View {
                 Button("Limpar histórico de variação",role:.destructive){confirm=true}
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.2.0")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.0")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }

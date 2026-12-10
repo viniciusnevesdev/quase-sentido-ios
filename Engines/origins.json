@@ -640,5 +640,11 @@
     "file": "Engines/0.6.0/repertorio-extra-050.mjs",
     "sha256": "d133ac452e6fed2e37a70bac7c98e472e598f91f92f2a6d12ec46868f332d21b",
     "matrix": "experimental local: derivado 0.5.5 + fontes lexicais documentadas"
+  },
+  {
+    "engine": "0.6.1",
+    "file": "Engines/0.6.1/motor.mjs",
+    "sha256": "589abe15ab65b5c5a8096f88f85ceadaa063b3f3e50ebdc1c74a3741a7af0574",
+    "matrix": "camada adaptativa local sobre 0.6.0"
   }
 ]
