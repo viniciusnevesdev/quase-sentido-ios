@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 enum Verdict: String, Codable, CaseIterable, Identifiable {
@@ -43,8 +44,10 @@ struct FeedbackDocument: FileDocument {
 struct QuickRating: View {
     @EnvironmentObject var store: Store
     let entry: CaptionEntry
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
-        HStack(spacing:6) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:4)) : AnyLayout(HStackLayout(spacing:4))
+        layout {
             ForEach(Verdict.allCases) { v in
                 let selected = store.feedback(entry.id)?.verdict == v
                 Button {
@@ -54,11 +57,12 @@ struct QuickRating: View {
                         Image(systemName:v.icon + (selected && v != .fair ? ".fill" : "")).font(.body.weight(.medium))
                         Text(v.rawValue).font(.caption2.weight(.medium))
                     }.frame(maxWidth:.infinity,minHeight:44).padding(.vertical,4)
-                        .background(selected ? Color.accentColor.opacity(0.14) : Color.secondary.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(selected ? Color.primary : Color.secondary)
+                        .contentShape(Capsule())
+                        .modifier(GlassSelection(selected:selected))
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }
+        }.padding(4).background(Color(uiColor:.tertiarySystemFill),in:RoundedRectangle(cornerRadius:28,style:.continuous))
     }
 }
 struct FeedbackCenter: View {

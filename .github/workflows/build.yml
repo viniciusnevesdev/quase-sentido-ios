@@ -9,6 +9,23 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
+      - name: Select Apple SDK with Liquid Glass
+        run: |
+          python3 - <<'PYSDK'
+          import glob, plistlib, os
+          candidates=[]
+          for path in glob.glob('/Applications/Xcode*.app'):
+              try:
+                  with open(path+'/Contents/Info.plist','rb') as f:
+                      version=plistlib.load(f)['CFBundleShortVersionString']
+                  nums=tuple(int(x) for x in version.split('.') if x.isdigit())
+                  if nums and nums[0]>=26: candidates.append((nums,path))
+              except (OSError, KeyError, ValueError): pass
+          if not candidates: raise SystemExit('Xcode 26+ required for native Liquid Glass')
+          _,path=max(candidates)
+          with open(os.environ['GITHUB_ENV'],'a') as f: f.write('DEVELOPER_DIR='+path+'/Contents/Developer\n')
+          print('Selected',path)
+          PYSDK
       - name: Test original engines and bundles
         run: |
           node Tests/test.mjs
