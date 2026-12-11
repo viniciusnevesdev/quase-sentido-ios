@@ -45,6 +45,8 @@ struct StoredState: Codable {
     var learningEnabled: Bool? = nil
     var contributions: [CreativeContribution]? = nil
     var semanticRankingEnabled: Bool? = nil
+    // Identity of the last full atomic commit, not a wall-clock timestamp.
+    var diskRevision: UUID? = nil
 }
 
 extension StoredState {
@@ -91,18 +93,59 @@ enum DiscreteStops {
         return snap(Double(range.lowerBound)+t*Double(range.upperBound-range.lowerBound),range:range)
     }
 }
+struct DraftOverlay:Codable {
+    let baseRevision:UUID?
+    let draft:Draft
+}
+enum GenerationPayload {
+    // The variation cache is expendable; the complete history is independent.
+    // Only well-formed rows may cross the JS bridge.
+    static func validVariation(_ raw:[String])->[String]{
+        raw.filter { text in
+            guard let value=try? JSONSerialization.jsonObject(with:Data(text.utf8)),
+                  let row=value as? [String:Any],let caption=row["texto"] as? String,!caption.isEmpty else{return false}
+            for key in ["familias","mecanismos","regras"]{
+                if let value=row[key],!(value is [String]){return false}
+            }
+            return true
+        }
+    }
+    static func training(_ records:[FeedbackRecord])->[[String:Any]]{
+        records.sorted{$0.date<$1.date}.compactMap{record in
+            guard ["0.6.0","0.6.1","0.6.2","0.6.3"].contains(record.entry.engine),
+                  let metadata=try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)),
+                  let rowMetadata=metadata as? [String:Any] else{return nil}
+            var row:[String:Any]=["reasons":record.reasons,"metadata":rowMetadata,"correction":record.correction]
+            if let score=record.score{row["score"]=score}
+            else if let verdict=record.verdict{row["verdict"]=verdict.rawValue}
+            return row
+        }
+    }
+}
 enum StateDisk {
     static func read(_ url:URL)throws->StoredState{try JSONDecoder().decode(StoredState.self,from:Data(contentsOf:url))}
     static func write(_ state:StoredState,to url:URL)throws{try JSONEncoder().encode(state).write(to:url,options:.atomic)}
     static func restoreDraft(_ state:inout StoredState,main:URL,draft:URL){
         let fm=FileManager.default
         let date:(URL)->Date?={url in (try? fm.attributesOfItem(atPath:url.path)[.modificationDate]) as? Date}
-        guard let draftDate=date(draft),draftDate>(date(main) ?? .distantPast),
-              let data=try? Data(contentsOf:draft),let saved=try? JSONDecoder().decode(Draft.self,from:data) else{return}
+        guard let data=try? Data(contentsOf:draft) else{return}
+        let saved:Draft
+        if let overlay=try? JSONDecoder().decode(DraftOverlay.self,from:data){
+            guard overlay.baseRevision==state.diskRevision else{return}
+            saved=overlay.draft
+        }else{
+            // Backward compatibility with the old plain Draft file.
+            guard let draftDate=date(draft),draftDate>(date(main) ?? .distantPast),
+                  let legacy=try? JSONDecoder().decode(Draft.self,from:data) else{return}
+            saved=legacy
+        }
         state.draft=saved
         state.draft.selected=state.draft.selected.filter{state.products.contains($0)}
         if !state.shapes.contains(state.draft.shape){state.draft.shape=""}
     }
     static func writeDraft(_ draft:Draft,to url:URL)throws{try JSONEncoder().encode(draft).write(to:url,options:.atomic)}
+    static func writeOverlay(_ draft:Draft,baseRevision:UUID?,to url:URL)throws{
+        try JSONEncoder().encode(DraftOverlay(baseRevision:baseRevision,draft:draft)).write(to:url,options:.atomic)
+    }
 
 }

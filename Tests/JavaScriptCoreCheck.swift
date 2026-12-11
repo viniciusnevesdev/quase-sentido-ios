@@ -27,6 +27,11 @@ import Foundation
             }
             print("JavaScriptCore: \(v) aprovado")
         }
+        let batch=try NativeEngine.callMany("0.6.3",[("validateCatalog",[["Marca-X"]]),("validateCatalog",[["oval","quadrado"]])],resources:path)
+        let first=try JSONDecoder().decode([String].self,from:Data(batch[0].utf8))
+        let second=try JSONDecoder().decode([String].self,from:Data(batch[1].utf8))
+        precondition(first==["Marca-X"] && second==["oval","quadrado"])
+        print("JavaScriptCore: batch de catálogos validado em um contexto")
         print("Total JavaScriptCore: \(n) legendas")
     }
 }

@@ -5,20 +5,21 @@ struct HistoryTags:View {
     let entry:CaptionEntry
     @State private var expanded=false
     var body:some View{
+        let tags=entry.inputTags,base=entry.baseText
         VStack(alignment:.leading,spacing:6){
             ChipLayout(spacing:5) {
-                ForEach(expanded ? entry.inputTags:Array(entry.inputTags.prefix(6)),id:\.self){tag in
+                ForEach(expanded ? tags:Array(tags.prefix(6)),id:\.self){tag in
                     Text(tag).font(.caption).foregroundStyle(.secondary)
                         .padding(.horizontal,9).padding(.vertical,4)
                         .background(Color.secondary.opacity(0.09),in:Capsule())
                 }
             }
-            if entry.inputTags.count>6 || !entry.baseText.isEmpty {
+            if tags.count>6 || !base.isEmpty {
                 Button(expanded ? "Menos detalhes":"Todas as entradas",systemImage:expanded ? "chevron.up":"chevron.down"){expanded.toggle()}
                     .font(.caption).buttonStyle(.borderless)
             }
-            if expanded && !entry.baseText.isEmpty {
-                Text(entry.baseText).font(.footnote).textSelection(.enabled)
+            if expanded && !base.isEmpty {
+                Text(base).font(.footnote).textSelection(.enabled)
             }
         }
     }
@@ -35,10 +36,11 @@ struct ArchiveView: View {
             (!favorites || e.favorite) && (search.isEmpty || e.text.localizedCaseInsensitiveContains(search) || e.inputTags.contains{$0.localizedCaseInsensitiveContains(search)} || e.baseText.localizedCaseInsensitiveContains(search))
         }
     }
-    private var groups:[HistoryGroup]{HistoryGroup.make(visible)}
     var body:some View{
+        let filtered=visible
+        let groups=HistoryGroup.make(filtered)
         List{
-            if visible.isEmpty{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}
+            if filtered.isEmpty{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}
             ForEach(Array(groups.prefix(limit))){group in
                 if let first=group.entries.first{
                     Section {

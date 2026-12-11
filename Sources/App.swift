@@ -28,7 +28,9 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
                 if state.migrate(supported:NativeEngine.versions) {
                     let backup=file.deletingLastPathComponent().appendingPathComponent("quase-sentido-pre-035.json")
                     if !FileManager.default.fileExists(atPath:backup.path){try FileManager.default.copyItem(at:file,to:backup)}
+                    state.diskRevision=UUID()
                     try StateDisk.write(state,to:file)
+                    try? FileManager.default.removeItem(at:draftFile)
                 }
             }
             StateDisk.restoreDraft(&state,main:file,draft:draftFile)
@@ -37,18 +39,19 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
     @discardableResult func persist(_ value: StoredState? = nil, reportError: Bool = true) -> Bool {
         guard storageHealthy else { if reportError { error = "Armazenamento indisponível. Os dados originais não foram sobrescritos." }; return false }
         do {
-            let next = value ?? state
+            var next = value ?? state
+            next.diskRevision=UUID()
             try StateDisk.write(next,to:file)
-            // An older overlay is ignored on startup, even if the process stops
-            // before it can be removed. Only the state file commits catalog edits.
+            // The committed revision invalidates any previous overlay, even
+            // if deletion fails or the device clock has changed.
             try? FileManager.default.removeItem(at:draftFile)
-            if value != nil { state = next }
+            state = next
             return true
         } catch { if reportError { self.error = "Falha ao salvar: \(error.localizedDescription)" }; return false }
     }
     func persistDraft(){
         guard storageHealthy else{return}
-        do{try StateDisk.writeDraft(state.draft,to:draftFile)}catch{self.error="Falha ao salvar rascunho: "+error.localizedDescription}
+        do{try StateDisk.writeOverlay(state.draft,baseRevision:state.diskRevision,to:draftFile)}catch{self.error="Falha ao salvar rascunho: "+error.localizedDescription}
     }
     // A control commits a single value. Do not wait for a view-level onChange
     // to invalidate a generation or save the draft; avoid duplicate publishes.
@@ -92,7 +95,8 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
         busy = true; status = ""; error = nil
         let token = UUID(); revision = token
         let v = state.engine, d = state.draft, a = state.associations, h = state.variation[v] ?? []
-        let allTexts=state.history.map(\.text)
+        let storedHistory=state.history
+        let evaluations=(state.learningEnabled ?? true) && v=="0.6.3" ? (state.evaluations ?? []) : []
         defer { busy = false }
         do {
             var data = try d.input(version: v, associations: a)
@@ -114,22 +118,17 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
             }
             var publicInput = data; publicInput.removeValue(forKey: "associacoes");publicInput.removeValue(forKey:"rankingSemantico")
             let inputJSON = String(decoding: try JSONSerialization.data(withJSONObject: publicInput, options: [.sortedKeys]), as: UTF8.self)
-            let training: [[String:Any]] = (state.learningEnabled ?? true) && ["0.6.3"].contains(v) ? feedbackRecords.reversed().compactMap { record in
-                guard let metadata = try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)), ["0.6.0","0.6.1","0.6.2","0.6.3"].contains(record.entry.engine) else {return nil}
-                var row:[String:Any] = ["reasons":record.reasons,"metadata":metadata]
-                if let score=record.score {row["score"]=score}
-                else if let verdict=record.verdict {row["verdict"]=verdict.rawValue}
-                row["correction"]=record.correction
-                return row
-            } : []
-            let trainingData = try JSONSerialization.data(withJSONObject:training)
             let payload = String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self)
-            let response = try await Task.detached(priority: .userInitiated) {
+            let generated = try await Task.detached(priority: .userInitiated) {
                 let input = try JSONSerialization.jsonObject(with: Data(payload.utf8))
-                let past = try h.map { try JSONSerialization.jsonObject(with: Data($0.utf8)) }
-                let feedback = try JSONSerialization.jsonObject(with:trainingData)
-                return try NativeEngine.call(v, "run", [input,past,NSNull(),feedback,allTexts])
+                let validCache=GenerationPayload.validVariation(h)
+                let past = try validCache.map { try JSONSerialization.jsonObject(with: Data($0.utf8)) }
+                let feedback=GenerationPayload.training(evaluations)
+                let allTexts=storedHistory.map(\.text)
+                let response=try NativeEngine.call(v, "run", [input,past,NSNull(),feedback,allTexts])
+                return (response,validCache)
             }.value
+            let response=generated.0
             guard revision == token,state.draft==d,state.engine==v else { return }
             guard let rows = try JSONSerialization.jsonObject(with: Data(response.utf8)) as? [[String: Any]], rows.count == 3 else {
                 throw EngineFailure(message: "Lote de legendas inválido.")
@@ -140,11 +139,15 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
                 return CaptionEntry(engine:v,text:text,raw:String(decoding:try JSONSerialization.data(withJSONObject:row),as:UTF8.self),input:inputJSON,option:i+1,batchID:batchID)
             }
             var next = state
-            next.appendHistory(entries,engine:v,variation:h+entries.map(\.raw))
+            next.appendHistory(entries,engine:v,variation:generated.1+entries.map(\.raw))
             guard persist(next) else { return }
             results = entries
             if rows.contains(where: { $0["repetido"] as? Bool == true }) { status = "Uma opção já apareceu no histórico." }
             else if semanticRequested && !semanticUsed {status="Modelo semântico indisponível; geração normal."}
+            if generated.1.count != h.count {
+                let repair="Memória de variação reparada; histórico preservado."
+                status=status.isEmpty ? repair : status+" "+repair
+            }
         } catch { if revision == token && state.draft==d && state.engine==v { self.error = error.localizedDescription } }
     }
     func isFavorite(_ id: UUID) -> Bool { state.history.first(where: { $0.id == id })?.favorite ?? false }
@@ -158,11 +161,12 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
         if persist(next) { results.removeAll { ids.contains($0.id) } }
     }
     func catalog(products: String, shapes: String) throws {
-        func validated(_ x: String) throws -> [String] {
-            let json = try NativeEngine.call("0.6.3","validateCatalog",[lines(x)])
-            return try JSONDecoder().decode([String].self, from: Data(json.utf8))
-        }
-        var next = state; next.products = try validated(products); next.shapes = try validated(shapes)
+        let validated=try NativeEngine.callMany("0.6.3",[
+            ("validateCatalog",[lines(products)]),("validateCatalog",[lines(shapes)])
+        ])
+        var next=state
+        next.products=try JSONDecoder().decode([String].self,from:Data(validated[0].utf8))
+        next.shapes=try JSONDecoder().decode([String].self,from:Data(validated[1].utf8))
         next.draft.selected = next.draft.selected.filter { next.products.contains($0) }
         if !next.shapes.contains(next.draft.shape) { next.draft.shape = "" }
         if persist(next, reportError:false) { invalidate() } else { throw EngineFailure(message: "Não foi possível gravar o catálogo. Rascunho preservado.") }
@@ -595,7 +599,7 @@ struct SettingsView: View {
                 }
                 Text(store.storageAvailable ? "Cópia JSON do catálogo, histórico, favoritos, avaliações, contribuições e preferências. Não inclui rascunhos de editores não salvos.":"Os dados locais não puderam ser abertos. Exporte o arquivo original sem modificações para recuperação.").font(.footnote).foregroundStyle(.secondary)
                 Button("Limpar memória de repetição",role:.destructive){confirm=true}
-                Text("Reinicia apenas a memória usada para evitar repetições. Mantém legendas, favoritos, avaliações e catálogos.").font(.footnote).foregroundStyle(.secondary)
+                Text("Reinicia a memória de variação recente. O histórico completo continua protegendo contra repetições exatas. Mantém favoritos, avaliações e catálogos.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Experimental"){
                 Toggle("Priorizar associações por significado",isOn:Binding(get:{store.state.semanticRankingEnabled ?? false},set:{store.setSemanticRanking($0)}))
@@ -604,7 +608,7 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.7")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.8")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }

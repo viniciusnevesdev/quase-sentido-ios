@@ -33,6 +33,23 @@ import Foundation
     precondition(reloaded.draft.context==edited.context && reloaded.draft.selected==["Marca-X"])
     try fm.setAttributes([.modificationDate:Date(timeIntervalSinceNow:-10)],ofItemAtPath:draft.path)
     reloaded=try StateDisk.read(main);StateDisk.restoreDraft(&reloaded,main:main,draft:draft);precondition(reloaded.draft.context==s.draft.context)
+    // The old implementation lost a valid draft if its timestamp was older
+    // than the main file (clock rollback). Revision matching is independent.
+    s.diskRevision=UUID();try StateDisk.write(s,to:main)
+    try StateDisk.writeOverlay(edited,baseRevision:s.diskRevision,to:draft)
+    try fm.setAttributes([.modificationDate:Date(timeIntervalSince1970:1)],ofItemAtPath:draft.path)
+    reloaded=try StateDisk.read(main);StateDisk.restoreDraft(&reloaded,main:main,draft:draft)
+    precondition(reloaded.draft.context==edited.context)
+    // Stale overlay after a successful full commit must never win, even
+    // when it could not be deleted and has a future modification date.
+    s.diskRevision=UUID();try StateDisk.write(s,to:main)
+    try fm.setAttributes([.modificationDate:Date(timeIntervalSinceNow:3600)],ofItemAtPath:draft.path)
+    reloaded=try StateDisk.read(main);StateDisk.restoreDraft(&reloaded,main:main,draft:draft)
+    precondition(reloaded.draft==s.draft)
+    let valid=try String(data:JSONSerialization.data(withJSONObject:["texto":"Legítima","familias":["a"]]),encoding:.utf8)!
+    precondition(GenerationPayload.validVariation(["invalid","null","[]","42","{}",valid])==[valid])
+    let badFamily=try String(data:JSONSerialization.data(withJSONObject:["texto":"Legítima","familias":3]),encoding:.utf8)!
+    precondition(GenerationPayload.validVariation([badFamily,valid])==[valid])
     // A corrupt file must not be implicitly overwritten by read.
     let bad=dir.appendingPathComponent("broken.json");let bytes=Data("{broken".utf8);try bytes.write(to:bad)
     do{_=try StateDisk.read(bad);preconditionFailure("Corrupt file accepted")}catch{}
@@ -50,6 +67,6 @@ import Foundation
     var badEntry=entry;badEntry.raw="broken JSON";let ex=try FeedbackExport.data([FeedbackRecord(entry:badEntry,score:4)])
     let obj=try JSONSerialization.jsonObject(with:ex) as! [String:Any]
     precondition((obj["registros"] as! [[String:Any]])[0]["metadados"] as? String=="broken JSON")
-    print("State audit: migration, deletion, 1001 retained records, draft overlay, corruption protection, export and discrete slider mapping passed")
+    print("State audit: migration, 1001 retained records, legacy and revision-based draft overlays, clock rollback, stale overlay rejection, malformed variation cache, corruption protection, export and slider mapping passed")
  }
 }

@@ -141,6 +141,23 @@ import Combine
             try require(interactions.state.draft.context.isEmpty && interactions.state.draft.style==snapshot.style && interactions.state.draft.nexus==snapshot.nexus && interactions.state.draft.length==snapshot.length && interactions.state.draft.mode==snapshot.mode,"novo rascunho preserva preferências")
             try require(Store(storageDirectory:controlsDir).state.draft==interactions.state.draft,"novo rascunho persistido imediatamente")
             _=observation
+            // A malformed variation entry used to abort JS generation forever.
+            // Repair only this cache; retain the actual history and evaluations.
+            let repairDir=docs.appendingPathComponent("repair-fixture-"+UUID().uuidString)
+            let repair=Store(storageDirectory:repairDir)
+            repair.state=state.state
+            repair.state.draft.mode="pessoal";repair.state.draft.context="Teste de recuperação"
+            repair.state.draft.mandatory="";repair.state.draft.mentions=""
+            repair.state.semanticRankingEnabled=false
+            repair.state.variation["0.6.3"]=["null","{invalid","42","{}", #"{"texto":42}"#]
+            repair.state.engine="0.6.3"
+            let oldIDs=Set(repair.state.history.map(\.id))
+            try require(repair.persist(),"fixture de cache inválido salvo")
+            await repair.generate()
+            try require(repair.error==nil && repair.results.count==3 && repair.status.contains("reparada"),"geração recupera cache inválido")
+            try require(oldIDs.isSubset(of:Set(repair.state.history.map(\.id))) && repair.state.history.count==oldIDs.count+3,"recuperação mantém histórico integral")
+            try require(repair.state.variation["0.6.3"]?.count==3,"somente cache inválido substituído")
+            try require(Store(storageDirectory:repairDir).state.history==repair.state.history,"recuperação persistida")
             // Render normal app UI using the synthetic audited data.
             ui.state=state.state;ui.results=reopened.results
         }catch let e{error=e.localizedDescription}

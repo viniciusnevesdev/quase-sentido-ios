@@ -1,0 +1,12 @@
+# Auditoria arquitetural — 0.3.8
+Base: 0.3.7 publicada e slider 0.3.6 aprovado pelo usuário. Sem alteração dos motores, slider ou controles visuais.
+## Falhas demonstradas
+- Bundle 0.6.3 da 0.3.7: QS.run com histórico [null] lança TypeError reading texto; texto numérico lança s.replace is not a function; familias numérico lança includes is not a function. Um único registro quebrado travava geração mesmo com dados originais intactos. O bridge filtra a memória de variação e repara somente o cache após geração bem-sucedida; mantém todos os registros do histórico e avaliações, sinaliza reparo. Não oculta erro do motor.
+- Rascunho dependia de mtime: uma mudança do relógio podia descartar rascunho recente ou aplicar overlay anterior a um commit. Novo envelope com identidade da última gravação integral, UUID opcional compatível com estado anterior. Estado e overlay continuam atômicos; gravação integral invalida overlay antigo mesmo se limpeza falhar. Rascunhos antigos sem envelope ainda usam a regra histórica de mtime (limitação da migração).
+## Gargalos identificados por inspeção
+- Catálogo carregava/avaliava duas vezes o mesmo bundle de 4,6 MB. Agora valida ambos numa única instância JSContext; não compartilhar estado JS entre gerações ou threads.
+- Decodificação de avaliações, cache e montagem do histórico de textos na thread de interface; transferidas ao Task.detached junto da geração, snapshot de valores.
+- Histórico filtrava/agrupava repetidamente durante o mesmo render, tags recalculadas várias vezes; cálculo único por render, preservando paginação e ordenação.
+- Texto de limpar variação corrigido: memória recente é resetada; histórico integral continua evitando duplicação exata.
+## Limites e riscos remanescentes
+Gravação integral JSON e validação de catálogo ainda síncronas; não medir ganho de latência, RAM ou bateria sem aparelho. Não migrar para SwiftData/SQLite sem evidência de necessidade, testes e proteção de dados. EditorDrafts mantém cópia em defaults e disco, fallback pode ficar antigo se I/O falhar; backup global ainda sem importador/rascunhos de editores. Sem garantia de recuperar corrupção do estado principal (bloqueia gravação, permite exportar original). Não alterar controles aprovados por estética; validar visual e qualidade criativa fisicamente. Testes novos abrangem relógio, overlay residual, cache inválido e recuperação real, não substituem uso humano.
