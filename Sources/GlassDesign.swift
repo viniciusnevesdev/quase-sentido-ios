@@ -27,24 +27,55 @@ struct GlassSegments<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(String, Value)]
     @Environment(\.dynamicTypeSize) private var typeSize
-    var body: some View {
-        VStack(alignment:.leading,spacing:4){
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-            // Standard SwiftUI picker keeps the system's interactive glass thumb.
-            if typeSize.isAccessibilitySize {
-                Picker(title,selection:$selection){ForEach(options.indices,id:\.self){i in Text(options[i].0).tag(options[i].1)}}
-                    .pickerStyle(.menu)
-            } else {
-                Picker(title,selection:$selection){ForEach(options.indices,id:\.self){i in Text(options[i].0).tag(options[i].1)}}
-                    .pickerStyle(.segmented)
-                    .controlSize(.regular)
-                    .labelsHidden()
-                    .accessibilityLabel(title)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
+    }
+    private var segments: some View {
+        layout {
+            ForEach(options.indices, id: \.self) { index in
+                let option = options[index]
+                let selected = selection == option.1
+                Button {
+                    guard !selected else { return }
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { selection = option.1 }
+                } label: {
+                    Text(option.0)
+                        .font(.subheadline.weight(selected ? .semibold : .medium))
+                        .foregroundStyle(selected ? Color.primary : Color.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 44 : 30)
+                        .contentShape(Capsule())
+                        .modifier(GlassSelection(selected: selected))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .accessibilityElement(children:.contain)
-        .sensoryFeedback(.selection,trigger:selection)
+        .padding(3)
+        .background {
+            if typeSize.isAccessibilitySize {
+                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(uiColor: .tertiarySystemFill))
+            } else {
+                Capsule().fill(Color(uiColor: .tertiarySystemFill))
+            }
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 4) { segments }
+            } else {
+                segments
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -82,24 +113,72 @@ extension View {
     }
 }
 
-// Native UISlider preserves the system thumb and its Liquid Glass interaction.
-// Stop dots occupy a separate row, aligned to UIKit's real thumb positions.
+// Native thumb and track; all touch, accessibility and display values are discrete.
+private final class DiscreteGlassSlider: UISlider {
+    var onStep: ((Int) -> Void)?
+    private var grabOffset: CGFloat = 0
+    private var lastStep: Int?
+    private var startValue: Int = 0
+
+    func snap(_ raw: Float) -> Int {
+        Int(max(minimumValue,min(maximumValue,raw)).rounded())
+    }
+    private func thumbCenter(_ value: Float) -> CGFloat {
+        thumbRect(forBounds:bounds,trackRect:trackRect(forBounds:bounds),value:value).midX
+    }
+    private func publish(_ next: Int) {
+        let v = Float(next)
+        if abs(value-v)>0.0001 { setValue(v,animated:false) }
+        if lastStep != next { lastStep=next;onStep?(next) }
+    }
+    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
+        let x=touch.location(in:self).x
+        startValue=snap(value);lastStep=startValue
+        let thumb=thumbRect(forBounds:bounds,trackRect:trackRect(forBounds:bounds),value:value)
+        grabOffset=thumb.insetBy(dx:-4,dy:-6).contains(touch.location(in:self)) ? x-thumb.midX : 0
+        let tracking=super.beginTracking(touch,with:event)
+        if tracking { updateAt(x) }
+        return tracking
+    }
+    private func updateAt(_ x:CGFloat) {
+        let left=thumbCenter(minimumValue),right=thumbCenter(maximumValue)
+        guard abs(right-left)>0.01 else {publish(snap(value));return}
+        let ratio=max(0,min(1,(x-grabOffset-left)/(right-left)))
+        publish(snap(minimumValue+Float(ratio)*(maximumValue-minimumValue)))
+    }
+    override func continueTracking(_ touch:UITouch,with event:UIEvent?) -> Bool {
+        let tracking=super.continueTracking(touch,with:event)
+        updateAt(touch.location(in:self).x)
+        return tracking
+    }
+    override func endTracking(_ touch:UITouch?,with event:UIEvent?) {
+        // Super may update the continuous value when releasing the thumb.
+        // Apply the final exact stop afterwards, with no animation overshoot.
+        let x=touch?.location(in:self).x
+        super.endTracking(touch,with:event)
+        if let x {updateAt(x)}else{publish(lastStep ?? snap(value))}
+    }
+    override func cancelTracking(with event:UIEvent?) {
+        super.cancelTracking(with:event)
+        publish(lastStep ?? startValue)
+    }
+    override func accessibilityIncrement(){publish(min(Int(maximumValue),snap(value)+1))}
+    override func accessibilityDecrement(){publish(max(Int(minimumValue),snap(value)-1))}
+}
 private final class StopsSliderView:UIView{
-    let slider=UISlider()
+    let slider=DiscreteGlassSlider()
     let dots=UIView()
     var stops:[UIView]=[]
-    var count=5
     override init(frame:CGRect){
         super.init(frame:frame)
         addSubview(slider);addSubview(dots)
         dots.isUserInteractionEnabled=false;dots.accessibilityElementsHidden=true
-        slider.isContinuous=true
+        slider.isContinuous=false
         slider.minimumTrackTintColor=UIColor(red:0.42,green:0.39,blue:0.88,alpha:1)
     }
     required init?(coder:NSCoder){fatalError("init(coder:)")}
     func configure(_ count:Int){
         guard stops.count != count else{return}
-        self.count=count
         stops.forEach{$0.removeFromSuperview()}
         stops=(0..<count).map{_ in
             let dot=UIView();dot.backgroundColor=UIColor.secondaryLabel.withAlphaComponent(0.8)
@@ -113,7 +192,7 @@ private final class StopsSliderView:UIView{
         dots.frame=CGRect(x:0,y:41,width:bounds.width,height:8)
         let track=slider.trackRect(forBounds:slider.bounds)
         for (i,dot) in stops.enumerated(){
-            let fraction=Float(i)/Float(max(1,count-1))
+            let fraction=Float(i)/Float(max(1,stops.count-1))
             let v=slider.minimumValue+(slider.maximumValue-slider.minimumValue)*fraction
             let center=slider.thumbRect(forBounds:slider.bounds,trackRect:track,value:v).midX
             dot.frame=CGRect(x:center-2,y:2,width:4,height:4)
@@ -124,35 +203,20 @@ private struct NativeStopsSlider:UIViewRepresentable{
     @Binding var value:Int
     let range:ClosedRange<Int>
     let label:String
-    func makeCoordinator()->Coordinator{Coordinator(self)}
-    func makeUIView(context:Context)->StopsSliderView{
-        let view=StopsSliderView()
-        view.slider.addTarget(context.coordinator,action:#selector(Coordinator.changed(_:)),for:.valueChanged)
-        view.slider.addTarget(context.coordinator,action:#selector(Coordinator.ended(_:)),for:[.touchUpInside,.touchUpOutside,.touchCancel])
-        return view
-    }
+    func makeUIView(context:Context)->StopsSliderView{StopsSliderView()}
     func updateUIView(_ view:StopsSliderView,context:Context){
-        context.coordinator.parent=self
-        view.slider.minimumValue=Float(range.lowerBound)
-        view.slider.maximumValue=Float(range.upperBound)
-        view.slider.accessibilityLabel=label
-        view.slider.accessibilityValue="\(value) de \(range.upperBound)"
+        let slider=view.slider
+        if slider.minimumValue != Float(range.lowerBound) || slider.maximumValue != Float(range.upperBound){
+            slider.minimumValue=Float(range.lowerBound);slider.maximumValue=Float(range.upperBound);view.setNeedsLayout()
+        }
+        slider.accessibilityLabel=label
+        slider.accessibilityValue="\(value) de \(range.upperBound)"
         view.configure(range.count)
-        if !view.slider.isTracking && abs(view.slider.value-Float(value))>0.001{
-            view.slider.setValue(Float(value),animated:false)
+        slider.onStep={next in
+            if value != next {value=next}
         }
-    }
-    final class Coordinator:NSObject{
-        var parent:NativeStopsSlider
-        init(_ parent:NativeStopsSlider){self.parent=parent}
-        @objc func changed(_ sender:UISlider){
-            let next=max(parent.range.lowerBound,min(parent.range.upperBound,Int(sender.value.rounded())))
-            if parent.value != next{parent.value=next}
-            if !sender.isTracking{sender.setValue(Float(next),animated:false)}
-        }
-        @objc func ended(_ sender:UISlider){
-            changed(sender)
-            sender.setValue(Float(parent.value),animated:!UIAccessibility.isReduceMotionEnabled)
+        if !slider.isTracking && abs(slider.value-Float(value))>0.001{
+            slider.setValue(Float(value),animated:false)
         }
     }
 }
