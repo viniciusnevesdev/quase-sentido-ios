@@ -1,0 +1,8 @@
+# 0.3.3 — correção visual e redução de tamanho
+Feedback do usuário sobre 0.3.2: slider plano e circular, stops devem estar abaixo da trilha, claros; perda de animação Liquid Glass; botão gerar pisca ao alterar seletor; seletores altos demais; excesso de motores; produtos inline com check; dois primeiros formatos e outros formatos.
+- Seletor SwiftUI Picker.segmented nativo, controlSize regular, sem cápsulas altas desenhadas manualmente. Slider UISlider nativo, stops visuais separados abaixo da trilha, alinhados por thumbRect do UIKit, valor inteiro e feedback tátil. A interação de vidro é do sistema.
+- CTA estilo glassProminent nativo tamanho regular, título estável fora do estado de processamento; removida animação global de seleção e transação de animação do CTA. Correção proposta para piscar, precisa confirmação no aparelho.
+- Todos produtos exibidos diretamente com seleção múltipla e marca de verificação; formato usa os dois primeiros na ordem do catálogo, menu Outros para os demais e ação Limpar. Não presume quais são os dois formatos nem muda catálogo.
+- Apenas 0.6.2 (atual) e 0.5.5 (leve/validação de catálogo) dentro do IPA. Demais motores e bundles preservados no Git, não embarcados. Seleção de motor indisponível migra para 0.6.2, sem modificar históricos, avaliações, rascunhos, catálogos ou memória de variação anterior. Não apagar dados.
+- 0.3.2: bundles retirados representam 10.738.976 bytes descomprimidos e 3.129.562 bytes comprimidos. Tamanho final depende da compilação.
+- Motor 0.6.2 e demais fontes intactos. Embeddings, aprofundamento qualitativo do humor e teste físico pendentes.

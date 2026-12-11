@@ -33,7 +33,7 @@ jobs:
           node Engines/0.6.0/teste-lexical.mjs
           node Tests/feedback.mjs
           node Tests/feedback-numeric.mjs
-      - name: Test all engines on Apple JavaScriptCore
+      - name: Test installed engines on Apple JavaScriptCore
         run: |
           set -euo pipefail
           xcrun swiftc -O Sources/Engine.swift Tests/JavaScriptCoreCheck.swift -framework JavaScriptCore -o /tmp/qs-jscheck
@@ -56,7 +56,7 @@ jobs:
           mkdir -p "$APP"
           xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios17.0 -sdk "$SDK" Sources/*.swift -framework SwiftUI -framework UIKit -framework JavaScriptCore -framework NaturalLanguage -framework UniformTypeIdentifiers -o "$APP/QuaseSentido"
           cp Info.plist "$APP/Info.plist"
-          cp Resources/engine-*.js Resources/glossary.json "$APP/"
+          cp Resources/engine-0.6.2.js Resources/engine-0.5.5.js Resources/glossary.json "$APP/"
           cp -R Resources/LexicalLicenses "$APP/"
           mkdir -p /tmp/qs-assets.xcassets/AppIcon.appiconset
           printf '{"info":{"author":"xcode","version":1}}' > /tmp/qs-assets.xcassets/Contents.json

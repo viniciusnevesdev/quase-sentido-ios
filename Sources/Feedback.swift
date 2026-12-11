@@ -61,7 +61,7 @@ struct FeedbackCenter: View {
             }
             Section("Aprendizado local") {
                 Toggle("Usar minhas avaliações",isOn:Binding(get:{store.state.learningEnabled ?? true},set:{store.setLearning($0)}))
-                Text("O motor 0.6.2 usa a nota para ajustar o peso de ideias: quanto mais alta ou baixa, maior a influência. O 0.6.1 usa avaliações por categoria. Não é treinamento de uma IA; erros factuais não contam como preferência humorística.").font(.footnote).foregroundStyle(.secondary)
+                Text("O motor 0.6.2 usa a nota para ajustar o peso de ideias: quanto mais alta ou baixa, maior a influência. Avaliações antigas por categoria também são consideradas. Não é treinamento de uma IA; erros factuais não contam como preferência humorística.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Registros") {
                 ForEach(store.feedbackRecords) { r in

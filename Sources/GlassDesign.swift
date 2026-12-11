@@ -27,86 +27,48 @@ struct GlassSegments<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [(String, Value)]
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var layout: AnyLayout {
-        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-    }
-    private var segments: some View {
-        layout {
-            ForEach(options.indices, id: \.self) { index in
-                let option = options[index]
-                let selected = selection == option.1
-                Button {
-                    guard !selected else { return }
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { selection = option.1 }
-                } label: {
-                    Text(option.0)
-                        .font(.subheadline.weight(selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? Color.primary : Color.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Capsule())
-                        .modifier(GlassSelection(selected: selected))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(2)
-        .background {
-            if typeSize.isAccessibilitySize {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(uiColor: .tertiarySystemFill))
-            } else {
-                Capsule().fill(Color(uiColor: .tertiarySystemFill))
-            }
-        }
-    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment:.leading,spacing:4){
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
-            if #available(iOS 26.0, *) {
-                GlassEffectContainer(spacing: 4) { segments }
+            // Standard SwiftUI picker keeps the system's interactive glass thumb.
+            if typeSize.isAccessibilitySize {
+                Picker(title,selection:$selection){ForEach(options.indices,id:\.self){i in Text(options[i].0).tag(options[i].1)}}
+                    .pickerStyle(.menu)
             } else {
-                segments
+                Picker(title,selection:$selection){ForEach(options.indices,id:\.self){i in Text(options[i].0).tag(options[i].1)}}
+                    .pickerStyle(.segmented)
+                    .controlSize(.regular)
+                    .labelsHidden()
+                    .accessibilityLabel(title)
             }
         }
-        .accessibilityElement(children: .contain)
-        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityElement(children:.contain)
+        .sensoryFeedback(.selection,trigger:selection)
     }
 }
 
 struct GlassGenerateButton: View {
-    let title: String
-    let busy: Bool
-    let action: () -> Void
-    private var label: some View {
-        HStack(spacing: 9) {
-            if busy { ProgressView().tint(.white) }
-            else { Image(systemName: "wand.and.stars") }
+    let title:String
+    let busy:Bool
+    let action:()->Void
+    private var label:some View{
+        HStack(spacing:8){
+            if busy{ProgressView().tint(.white)}else{Image(systemName:"wand.and.stars")}
             Text(title).font(.headline).multilineTextAlignment(.center)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44)
+        }.frame(maxWidth:.infinity)
     }
-    var body: some View {
-        Group {
-            if #available(iOS 26.0, *) {
-                Button(action: action) {
-                    label.foregroundStyle(.white)
-                        .glassEffect(.regular.tint(Color.accentColor).interactive(), in: Capsule())
-                }.buttonStyle(.plain)
-            } else {
-                Button(action: action) {
-                    label.foregroundStyle(.white)
-                        .background(Color.accentColor, in: Capsule())
-                }.buttonStyle(.plain)
+    var body:some View{
+        Group{
+            if #available(iOS 26.0, *){
+                Button(action:action){label}
+                    .buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.regular)
+            }else{
+                Button(action:action){label}.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
             }
-        }
-        .disabled(busy)
-        .accessibilityHint("Gera três opções de legenda")
+        }.frame(minHeight:44).disabled(busy)
+         .accessibilityHint("Gera três opções de legenda")
+         .transaction{$0.animation=nil}
     }
 }
 
@@ -120,41 +82,87 @@ extension View {
     }
 }
 
-// Discrete stops are drawn on the actual track; gesture and accessibility both use the same integer mapping.
-struct SteppedSlider: View {
+// Native UISlider preserves the system thumb and its Liquid Glass interaction.
+// Stop dots occupy a separate row, aligned to UIKit's real thumb positions.
+private final class StopsSliderView:UIView{
+    let slider=UISlider()
+    let dots=UIView()
+    var stops:[UIView]=[]
+    var count=5
+    override init(frame:CGRect){
+        super.init(frame:frame)
+        addSubview(slider);addSubview(dots)
+        dots.isUserInteractionEnabled=false;dots.accessibilityElementsHidden=true
+        slider.isContinuous=true
+        slider.minimumTrackTintColor=UIColor(red:0.42,green:0.39,blue:0.88,alpha:1)
+    }
+    required init?(coder:NSCoder){fatalError("init(coder:)")}
+    func configure(_ count:Int){
+        guard stops.count != count else{return}
+        self.count=count
+        stops.forEach{$0.removeFromSuperview()}
+        stops=(0..<count).map{_ in
+            let dot=UIView();dot.backgroundColor=UIColor.secondaryLabel.withAlphaComponent(0.8)
+            dot.layer.cornerRadius=2;dots.addSubview(dot);return dot
+        }
+        setNeedsLayout()
+    }
+    override func layoutSubviews(){
+        super.layoutSubviews()
+        slider.frame=CGRect(x:0,y:0,width:bounds.width,height:40)
+        dots.frame=CGRect(x:0,y:41,width:bounds.width,height:8)
+        let track=slider.trackRect(forBounds:slider.bounds)
+        for (i,dot) in stops.enumerated(){
+            let fraction=Float(i)/Float(max(1,count-1))
+            let v=slider.minimumValue+(slider.maximumValue-slider.minimumValue)*fraction
+            let center=slider.thumbRect(forBounds:slider.bounds,trackRect:track,value:v).midX
+            dot.frame=CGRect(x:center-2,y:2,width:4,height:4)
+        }
+    }
+}
+private struct NativeStopsSlider:UIViewRepresentable{
     @Binding var value:Int
     let range:ClosedRange<Int>
     let label:String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    var body:some View {
-        GeometryReader { g in
-            let inset:CGFloat=14
-            let span=max(1,g.size.width-2*inset)
-            let count=max(1,range.upperBound-range.lowerBound)
-            let fraction=CGFloat(max(range.lowerBound,min(range.upperBound,value))-range.lowerBound)/CGFloat(count)
-            ZStack(alignment:.leading) {
-                Capsule().fill(Color.secondary.opacity(0.20)).frame(width:span,height:5).offset(x:inset)
-                Capsule().fill(Color.accentColor).frame(width:max(0,span*fraction),height:5).offset(x:inset)
-                ForEach(Array(range),id:\.self){i in
-                    Circle().fill(i<=value ? Color.accentColor : Color.secondary)
-                        .frame(width:7,height:7).offset(x:inset+span*CGFloat(i-range.lowerBound)/CGFloat(count)-3.5)
-                }
-                Circle().fill(Color(uiColor:.systemBackground)).overlay{Circle().strokeBorder(Color.secondary.opacity(0.35),lineWidth:1)}
-                    .shadow(color:.black.opacity(0.16),radius:2,y:1).frame(width:28,height:28).offset(x:span*fraction)
-            }
-            .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance:0).onChanged{g in
-                let t=max(0,min(1,(g.location.x-inset)/span))
-                let v=range.lowerBound+Int((t*CGFloat(count)).rounded())
-                if v != value {withAnimation(reduceMotion ? nil : .easeOut(duration:0.10)){value=v}}
-            })
-        }.frame(height:44)
-        .accessibilityElement(children:.ignore).accessibilityLabel(label)
-        .accessibilityValue("\(value) de \(range.upperBound)")
-        .accessibilityAdjustableAction{direction in
-            switch direction{case .increment:value=min(range.upperBound,value+1);case .decrement:value=max(range.lowerBound,value-1);@unknown default:break}
-        }.sensoryFeedback(.selection,trigger:value)
+    func makeCoordinator()->Coordinator{Coordinator(self)}
+    func makeUIView(context:Context)->StopsSliderView{
+        let view=StopsSliderView()
+        view.slider.addTarget(context.coordinator,action:#selector(Coordinator.changed(_:)),for:.valueChanged)
+        view.slider.addTarget(context.coordinator,action:#selector(Coordinator.ended(_:)),for:[.touchUpInside,.touchUpOutside,.touchCancel])
+        return view
+    }
+    func updateUIView(_ view:StopsSliderView,context:Context){
+        context.coordinator.parent=self
+        view.slider.minimumValue=Float(range.lowerBound)
+        view.slider.maximumValue=Float(range.upperBound)
+        view.slider.accessibilityLabel=label
+        view.slider.accessibilityValue="\(value) de \(range.upperBound)"
+        view.configure(range.count)
+        if !view.slider.isTracking && abs(view.slider.value-Float(value))>0.001{
+            view.slider.setValue(Float(value),animated:false)
+        }
+    }
+    final class Coordinator:NSObject{
+        var parent:NativeStopsSlider
+        init(_ parent:NativeStopsSlider){self.parent=parent}
+        @objc func changed(_ sender:UISlider){
+            let next=max(parent.range.lowerBound,min(parent.range.upperBound,Int(sender.value.rounded())))
+            if parent.value != next{parent.value=next}
+            if !sender.isTracking{sender.setValue(Float(next),animated:false)}
+        }
+        @objc func ended(_ sender:UISlider){
+            changed(sender)
+            sender.setValue(Float(parent.value),animated:!UIAccessibility.isReduceMotionEnabled)
+        }
+    }
+}
+struct SteppedSlider:View{
+    @Binding var value:Int
+    let range:ClosedRange<Int>
+    let label:String
+    var body:some View{
+        NativeStopsSlider(value:$value,range:range,label:label).frame(height:50)
+            .sensoryFeedback(.selection,trigger:value)
     }
 }
 
