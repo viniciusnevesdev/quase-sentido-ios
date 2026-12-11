@@ -46,6 +46,11 @@ import Foundation
     try fm.setAttributes([.modificationDate:Date(timeIntervalSinceNow:3600)],ofItemAtPath:draft.path)
     reloaded=try StateDisk.read(main);StateDisk.restoreDraft(&reloaded,main:main,draft:draft)
     precondition(reloaded.draft==s.draft)
+    // A legacy overlay cannot override a revision-aware full restore.
+    try StateDisk.writeDraft(edited,to:draft)
+    try fm.setAttributes([.modificationDate:Date(timeIntervalSinceNow:3600)],ofItemAtPath:draft.path)
+    reloaded=try StateDisk.read(main);StateDisk.restoreDraft(&reloaded,main:main,draft:draft)
+    precondition(reloaded.draft==s.draft)
     let valid=try String(data:JSONSerialization.data(withJSONObject:["texto":"Legítima","familias":["a"]]),encoding:.utf8)!
     precondition(GenerationPayload.validVariation(["invalid","null","[]","42","{}",valid])==[valid])
     let badFamily=try String(data:JSONSerialization.data(withJSONObject:["texto":"Legítima","familias":3]),encoding:.utf8)!

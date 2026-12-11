@@ -149,7 +149,7 @@ enum StateDisk {
             saved=overlay.draft
         }else{
             // Backward compatibility with the old plain Draft file.
-            guard let draftDate=date(draft),draftDate>(date(main) ?? .distantPast),
+            guard state.diskRevision==nil,let draftDate=date(draft),draftDate>(date(main) ?? .distantPast),
                   let legacy=try? JSONDecoder().decode(Draft.self,from:data) else{return}
             saved=legacy
         }

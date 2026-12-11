@@ -63,7 +63,8 @@ enum EditorDrafts {
         if let url=file(id,defaults:defaults){
             do{
                 try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-                let bytes=ep==nil ? data:try JSONEncoder().encode(DraftRecord(id:id,buffer:value))
+                let bytes:Data
+                if ep==nil{bytes=data}else{bytes=try JSONEncoder().encode(DraftRecord(id:id,buffer:value))}
                 try bytes.write(to:url,options:.atomic)
             }catch{NSLog("Quase Nexo: rascunho de editor mantido na cópia alternativa")}
         }
