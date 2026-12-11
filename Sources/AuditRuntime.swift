@@ -74,7 +74,8 @@ import SwiftUI
             // Exercise actual UIKit geometry (not only slider arithmetic).
             for range in [1...5,0...10]{
                 let view=StopsSliderView(frame:CGRect(x:0,y:0,width:320,height:50))
-                view.slider.minimumValue=Float(range.lowerBound);view.slider.maximumValue=Float(range.upperBound)
+                view.slider.configureRange(range)
+                if #available(iOS 26.0, *){try require(view.slider.trackConfiguration?.allowsTickValuesOnly == true,"stops discretos nativos \(range)")}
                 view.configure(range.count);view.setNeedsLayout();view.layoutIfNeeded()
                 try require(view.stops.count==range.count,"quantidade de indicadores \(range)")
                 let track=view.slider.trackRect(forBounds:view.slider.bounds)
@@ -87,6 +88,15 @@ import SwiftUI
                 try require(value==range.lowerBound+1,"incremento acessível \(range)")
                 view.slider.accessibilityDecrement()
                 try require(value==range.lowerBound,"decremento acessível \(range)")
+                var events:[Int]=[]
+                view.slider.onStep={events.append($0)}
+                for step in range {
+                    view.slider.setValue(Float(step),animated:false)
+                    view.slider.sendActions(for:.valueChanged)
+                    view.slider.sendActions(for:.valueChanged)
+                }
+                try require(events==Array(range.dropFirst()),"uma publicação por stop, sem duplicação \(range)")
+
             }
             let bad=docs.appendingPathComponent("bad-fixture-"+UUID().uuidString)
             try fm.createDirectory(at:bad,withIntermediateDirectories:true)

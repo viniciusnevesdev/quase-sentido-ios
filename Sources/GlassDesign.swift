@@ -115,60 +115,64 @@ extension View {
     }
 }
 
-// Native thumb and track; all touch, accessibility and display values are discrete.
+// UIKit owns the entire drag, including glass and discrete stops on iOS 26+.
+// The app receives the final selection, never repositions the native thumb mid-gesture.
 final class DiscreteGlassSlider: UISlider {
     var onStep: ((Int) -> Void)?
-    private var grabOffset: CGFloat = 0
     private var lastStep: Int?
-    private var startValue: Int = 0
-
-    func snap(_ raw: Float) -> Int {
+    private var configuredRange: ClosedRange<Int>?
+    override init(frame:CGRect){
+        super.init(frame:frame)
+        isContinuous=false
+        addTarget(self,action:#selector(commitSelection),for:.valueChanged)
+    }
+    required init?(coder:NSCoder){fatalError("init(coder:)")}
+    func configureRange(_ range:ClosedRange<Int>){
+        guard configuredRange != range else{return}
+        configuredRange=range
+        minimumValue=Float(range.lowerBound);maximumValue=Float(range.upperBound)
+        if #available(iOS 26.0, *){
+            trackConfiguration = .init(allowsTickValuesOnly:true,numberOfTicks:range.count)
+        }
+        lastStep=nil
+    }
+    func snap(_ raw:Float)->Int{
         DiscreteStops.snap(Double(raw),range:Int(minimumValue)...Int(maximumValue))
     }
-    func synchronize(_ next:Int){lastStep=next;setValue(Float(next),animated:false)}
-    private func thumbCenter(_ value: Float) -> CGFloat {
-        thumbRect(forBounds:bounds,trackRect:trackRect(forBounds:bounds),value:value).midX
+    func synchronize(_ next:Int){
+        guard !isTracking else{return}
+        let n=snap(Float(next))
+        lastStep=n
+        if abs(value-Float(n))>0.0001{setValue(Float(n),animated:false)}
+        accessibilityValue="\(n) de \(Int(maximumValue))"
     }
-    private func publish(_ next: Int) {
-        let v = Float(next)
-        if abs(value-v)>0.0001 { setValue(v,animated:false) }
-        if lastStep != next { lastStep=next;accessibilityValue="\(next) de \(Int(maximumValue))";onStep?(next) }
+    @objc func commitSelection(){
+        let n=snap(value)
+        // The modern native control already snaps. Older OS versions only snap
+        // once at release; no manual writes while a finger moves.
+        if #unavailable(iOS 26.0){
+            if abs(value-Float(n))>0.0001{setValue(Float(n),animated:false)}
+        }
+        publish(n)
     }
-    override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
-        let x=touch.location(in:self).x
-        startValue=snap(value);lastStep=startValue
-        let thumb=thumbRect(forBounds:bounds,trackRect:trackRect(forBounds:bounds),value:value)
-        grabOffset=thumb.insetBy(dx:-4,dy:-6).contains(touch.location(in:self)) ? x-thumb.midX : 0
-        let tracking=super.beginTracking(touch,with:event)
-        if tracking { updateAt(x) }
-        return tracking
+    private func publish(_ next:Int){
+        accessibilityValue="\(next) de \(Int(maximumValue))"
+        guard lastStep != next else{return}
+        lastStep=next;onStep?(next)
     }
-    private func updateAt(_ x:CGFloat) {
-        let left=thumbCenter(minimumValue),right=thumbCenter(maximumValue)
-        let range=Int(minimumValue)...Int(maximumValue)
-        publish(DiscreteStops.position(Double(x),left:Double(left),right:Double(right),offset:Double(grabOffset),range:range) ?? snap(value))
+    override func accessibilityIncrement(){
+        guard !isTracking else{return}
+        let n=min(Int(maximumValue),snap(value)+1)
+        setValue(Float(n),animated:false);publish(n)
     }
-    override func continueTracking(_ touch:UITouch,with event:UIEvent?) -> Bool {
-        let tracking=super.continueTracking(touch,with:event)
-        updateAt(touch.location(in:self).x)
-        return tracking
+    override func accessibilityDecrement(){
+        guard !isTracking else{return}
+        let n=max(Int(minimumValue),snap(value)-1)
+        setValue(Float(n),animated:false);publish(n)
     }
-    override func endTracking(_ touch:UITouch?,with event:UIEvent?) {
-        // Super may update the continuous value when releasing the thumb.
-        // Apply the final exact stop afterwards, with no animation overshoot.
-        let x=touch?.location(in:self).x
-        super.endTracking(touch,with:event)
-        if let x {updateAt(x)}else{publish(lastStep ?? snap(value))}
-    }
-    override func cancelTracking(with event:UIEvent?) {
-        super.cancelTracking(with:event)
-        publish(lastStep ?? startValue)
-    }
-    override func accessibilityIncrement(){publish(min(Int(maximumValue),snap(value)+1))}
-    override func accessibilityDecrement(){publish(max(Int(minimumValue),snap(value)-1))}
 }
 final class StopsSliderView:UIView{
-    let slider=DiscreteGlassSlider()
+    let slider=DiscreteGlassSlider(frame:.zero)
     let dots=UIView()
     var stops:[UIView]=[]
     override init(frame:CGRect){
@@ -208,18 +212,13 @@ private struct NativeStopsSlider:UIViewRepresentable{
     func makeUIView(context:Context)->StopsSliderView{StopsSliderView()}
     func updateUIView(_ view:StopsSliderView,context:Context){
         let slider=view.slider
-        if slider.minimumValue != Float(range.lowerBound) || slider.maximumValue != Float(range.upperBound){
-            slider.minimumValue=Float(range.lowerBound);slider.maximumValue=Float(range.upperBound);view.setNeedsLayout()
-        }
+        slider.configureRange(range)
         slider.accessibilityLabel=label
-        slider.accessibilityValue="\(value) de \(range.upperBound)"
         view.configure(range.count)
         slider.onStep={next in
             if value != next {value=next}
         }
-        if !slider.isTracking && abs(slider.value-Float(value))>0.001{
-            slider.synchronize(value)
-        }
+        if !slider.isTracking {slider.synchronize(value)}
     }
 }
 struct SteppedSlider:View{
@@ -228,7 +227,6 @@ struct SteppedSlider:View{
     let label:String
     var body:some View{
         NativeStopsSlider(value:$value,range:range,label:label).frame(height:50)
-            .sensoryFeedback(.selection,trigger:value)
     }
 }
 
