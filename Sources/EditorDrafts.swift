@@ -36,12 +36,21 @@ enum EditorDrafts {
         defaults.removeObject(forKey:"editor.draft."+id)
         if let url=file(id,defaults:defaults){try? FileManager.default.removeItem(at:url)}
     }
+    static func clearPrefix(_ prefix:String,defaults:UserDefaults = .standard){
+        let tag="editor.draft."+prefix
+        for k in defaults.dictionaryRepresentation().keys where k.hasPrefix(tag){defaults.removeObject(forKey:k)}
+        if let dir=directory(defaults),let urls=try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil){
+            for url in urls where url.pathExtension=="json"{
+                let encoded=url.deletingPathExtension().lastPathComponent.replacingOccurrences(of:"_",with:"/").replacingOccurrences(of:"-",with:"+")
+                if let bytes=Data(base64Encoded:encoded),let id=String(data:bytes,encoding:.utf8),id.hasPrefix(prefix){try? FileManager.default.removeItem(at:url)}
+            }
+        }
+    }
     static func exists(_ id: String) -> Bool {
         UserDefaults.standard.data(forKey:"editor.draft."+id) != nil || (file(id,defaults:.standard).map{FileManager.default.fileExists(atPath:$0.path)} ?? false)
     }
 }
 enum EditorChecks {
-    private static let hyphenWords = Set("livre-se proponha-se lembre-se prepare-se divirta-se sinta-se cuide-se bem-estar segunda-feira terça-feira quarta-feira quinta-feira sexta-feira guarda-chuva arco-íris micro-ondas anti-inflamatório recém-feito recém-feita diga-me conte-me ajude-me faz-se trata-se dá-se pode-se deve-se considera-se cor-de-rosa azul-claro verde-escuro rosa-claro rosa-choque".split(separator:" ").map(String.init))
     static func items(_ s: String, label: String, max: Int, length: Int, association: Bool = false) -> [String] {
         let rows = s.components(separatedBy:.newlines)
         var out: [String] = []
@@ -51,14 +60,7 @@ enum EditorChecks {
             if row.isEmpty { continue }
             let prefix = "\(label), linha \(i+1)"
             if row.utf16.count > length { out.append("\(prefix): excede \(length) caracteres."); continue }
-            let regex = try! NSRegularExpression(pattern: "[\\p{L}\\p{M}\\p{N}_]+(?:-[\\p{L}\\p{M}\\p{N}_]+)+")
-            let ns = row as NSString
-            var remainder = row
-            for m in regex.matches(in:row,range:NSRange(location:0,length:ns.length)).reversed() {
-                if hyphenWords.contains(ns.substring(with:m.range).precomposedStringWithCanonicalMapping.lowercased()), let range = Range(m.range,in:remainder) {
-                    remainder.replaceSubrange(range, with:"")
-                }
-            }
+            let remainder=row.replacingOccurrences(of:"[\\p{L}\\p{M}\\p{N}]+(?:-[\\p{L}\\p{M}\\p{N}]+)+",with:"",options:.regularExpression)
             let forbidden = remainder.unicodeScalars.filter { scalar in
                 let c = scalar.properties.generalCategory
                 return c == .dashPunctuation || c == .format || (c == .control && scalar.value != 9) || [0x2212,0x2043,0x2500,0x2501,0x2e43,0x2796,0x2053,0x207b,0x208b].contains(scalar.value)

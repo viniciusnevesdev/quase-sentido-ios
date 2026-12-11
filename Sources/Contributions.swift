@@ -12,6 +12,7 @@ struct ContributionEditor:View{
     @State private var content=""
     @State private var loaded=false
     @State private var message=""
+    @State private var discard=false
     private var draftID:String{"contribution."+(existing?.id.uuidString ?? entry?.id.uuidString ?? "new")}
     var body:some View{
         Form{
@@ -22,15 +23,17 @@ struct ContributionEditor:View{
             Section(kind == .link ? "Detalhes opcionais":"Sua sugestão"){TextEditor(text:$content).frame(minHeight:110)}
             if let entry{Section("Legenda vinculada"){Text(entry.text).font(.footnote).foregroundStyle(.secondary)}}
             Section{Text("A sugestão fica salva neste aparelho e acompanha a exportação das avaliações. Não vira uma regra do motor automaticamente.").font(.footnote).foregroundStyle(.secondary)
+                Button("Descartar rascunho",role:.destructive){discard=true}
                 if !message.isEmpty{Text(message).foregroundStyle(.orange).font(.footnote)}
             }
         }.listSectionSpacing(10).navigationTitle("Contribuição criativa").navigationBarTitleDisplayMode(.inline)
-        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Salvar"){save()}}}
+        .toolbar{ToolbarItem(placement:.cancellationAction){Button("Fechar"){draft();dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Salvar"){save()}}}
         .onAppear{
             guard !loaded else{return}
             let b=EditorDrafts.load(draftID,fallback:EditorBuffer(first:existing?.origin ?? "",second:existing?.destination ?? "",third:existing?.content ?? "",fourth:existing?.kind.rawValue ?? ContributionKind.link.rawValue))
             origin=b.first;destination=b.second;content=b.third;kind=ContributionKind(rawValue:b.fourth) ?? .link;loaded=true
         }
+        .confirmationDialog("Descartar alterações não salvas?",isPresented:$discard){Button("Descartar",role:.destructive){loaded=false;EditorDrafts.clear(draftID);dismiss()};Button("Cancelar",role:.cancel){}}
         .onChange(of:kind){_,_ in draft()}.onChange(of:origin){_,_ in draft()}.onChange(of:destination){_,_ in draft()}.onChange(of:content){_,_ in draft()}
     }
     private func draft(){if loaded{EditorDrafts.save(EditorBuffer(first:origin,second:destination,third:content,fourth:kind.rawValue),id:draftID)}}
@@ -40,7 +43,7 @@ struct ContributionEditor:View{
         guard kind == .link ? (nonempty(origin)&&nonempty(destination)) : nonempty(content) else{message="Complete os campos necessários. Rascunho preservado.";return}
         var r=existing ?? CreativeContribution(kind:kind)
         r.kind=kind;r.origin=kind == .link ? origin:"";r.destination=kind == .link ? destination:"";r.content=content;r.entry=existing?.entry ?? entry;r.date=Date()
-        if store.saveContribution(r){EditorDrafts.clear(draftID);dismiss()}else{message="Não foi possível salvar. Rascunho preservado."}
+        if store.saveContribution(r){loaded=false;EditorDrafts.clear(draftID);dismiss()}else{message="Não foi possível salvar. Rascunho preservado."}
     }
 }
 struct ContributionCenter:View{

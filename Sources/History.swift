@@ -29,6 +29,7 @@ struct ArchiveView: View {
     @State private var search=""
     @State private var expanded:Set<UUID>=[]
     @State private var toDelete:CaptionEntry?
+    @State private var limit=50
     private var visible:[CaptionEntry]{
         store.state.history.filter{e in
             (!favorites || e.favorite) && (search.isEmpty || e.text.localizedCaseInsensitiveContains(search) || e.inputTags.contains{$0.localizedCaseInsensitiveContains(search)} || e.baseText.localizedCaseInsensitiveContains(search))
@@ -37,7 +38,7 @@ struct ArchiveView: View {
     var body:some View{
         List{
             if visible.isEmpty{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}
-            ForEach(HistoryGroup.make(visible)){group in
+            ForEach(Array(groups.prefix(limit))){group in
                 if let first=group.entries.first{
                     Section {
                         VStack(alignment:.leading,spacing:8) {
@@ -63,9 +64,10 @@ struct ArchiveView: View {
                     }header:{Text(first.date.formatted(date:.abbreviated,time:.shortened))}
                 }
             }
+            if groups.count>limit{Button("Mostrar mais sessões"){limit+=50}}
         }.listSectionSpacing(10)
          .navigationTitle(favorites ? "Favoritos":"Histórico")
-         .searchable(text:$search,prompt:"Buscar legendas ou entradas")
+         .searchable(text:$search,prompt:"Buscar legendas ou entradas").onChange(of:search){_,_ in limit=50}
          .alert("Excluir esta legenda?",isPresented:Binding(get:{toDelete != nil},set:{if !$0{toDelete=nil}})){
             Button("Excluir",role:.destructive){if let e=toDelete{store.delete([e.id])};toDelete=nil}
             Button("Cancelar",role:.cancel){toDelete=nil}

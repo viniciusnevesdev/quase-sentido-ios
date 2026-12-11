@@ -658,5 +658,23 @@
     "file": "Engines/0.6.2/motor.mjs",
     "sha256": "00cdea8531f3cd7b19b30b2520b9aeef732817c6be57796f6a5e27004f981c1e",
     "matrix": "novo adaptativo numérico e operadores experimentais"
+  },
+  {
+    "engine": "0.6.3",
+    "file": "Engines/0.6.3/associacoes.mjs",
+    "sha256": "3ef664245e88cf8523c8ff87397d703299310cc455d7bcd0f506bd9b6ed1d43f",
+    "matrix": "auditoria integral e composição protegida"
+  },
+  {
+    "engine": "0.6.3",
+    "file": "Engines/0.6.3/entrada.mjs",
+    "sha256": "91434d2c319701d1e36df679b723210b474a936315b69ff93e005827508ebe0a",
+    "matrix": "auditoria integral e composição protegida"
+  },
+  {
+    "engine": "0.6.3",
+    "file": "Engines/0.6.3/motor.mjs",
+    "sha256": "f2d41a696bee0ba4a7c04555f5568e700b24d50fc1348084725372e14c045d52",
+    "matrix": "auditoria integral e composição protegida"
   }
 ]

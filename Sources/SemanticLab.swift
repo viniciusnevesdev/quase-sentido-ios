@@ -11,7 +11,7 @@ enum SemanticLab {
         guard a.count==b.count,!a.isEmpty else{return nil}
         let dot=zip(a,b).reduce(0.0){$0+$1.0*$1.1}
         let na=sqrt(a.reduce(0.0){$0+$1*$1}),nb=sqrt(b.reduce(0.0){$0+$1*$1})
-        guard na>0,nb>0,dot.isFinite else{return nil}
+        guard na>0,nb>0,na.isFinite,nb.isFinite,dot.isFinite else{return nil}
         return max(-1,min(1,dot/(na*nb)))
     }
     static func compare(_ query:String, candidates:[String]) throws -> [SemanticMatch] {
@@ -35,8 +35,8 @@ enum SemanticLab {
             return sum.map{$0/Double(count)}
         }
         let q=try vector(query)
-        return try candidates.compactMap{term in
-            guard let score=cosine(q,try vector(term)) else{return nil}
+        return candidates.compactMap{term in
+            guard let v=try? vector(term),let score=cosine(q,v) else{return nil}
             return SemanticMatch(term:term,similarity:score)
         }.sorted{$0.similarity>$1.similarity}
     }
@@ -93,7 +93,7 @@ struct SemanticLabView:View{
                     ForEach(matches){m in
                         LabeledContent(m.term,value:m.similarity.formatted(.number.precision(.fractionLength(3))))
                     }
-                    Text("Quanto maior o número (entre −1 e 1), maior a proximidade matemática. Não é uma porcentagem nem garantia de sentido correto. O experimento não altera suas legendas.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Quanto maior o número (entre −1 e 1), maior a proximidade matemática. Não é uma porcentagem nem garantia de sentido correto. Esta tela apenas compara palavras. O uso na geração exige ativar a opção experimental nos Ajustes.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }.listSectionSpacing(10).navigationTitle("Laboratório semântico").onAppear{check()}

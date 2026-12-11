@@ -6,7 +6,7 @@ struct EngineFailure: LocalizedError {
     var errorDescription: String? { message }
 }
 enum NativeEngine {
-    static let versions = ["0.6.2","0.5.5"]
+    static let versions = ["0.6.3","0.5.5"]
     static func call(_ version: String, _ method: String, _ arguments: [Any], resources: URL = Bundle.main.resourceURL!) throws -> String {
         guard versions.contains(version) else { throw EngineFailure(message: "Motor desconhecido.") }
         guard let context = JSContext() else { throw EngineFailure(message: "JavaScriptCore indisponível.") }

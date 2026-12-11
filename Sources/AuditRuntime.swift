@@ -1,0 +1,103 @@
+#if QS_AUDIT
+import Foundation
+import UIKit
+import SwiftUI
+
+// Compiled ONLY for the isolated simulator audit. No test code in distributed IPA.
+@MainActor enum AppAudit {
+    static var started=false
+    static func run(ui:Store) async {
+        guard !started else{return};started=true
+        let fm=FileManager.default
+        let docs=fm.urls(for:.documentDirectory,in:.userDomainMask)[0]
+        let reportURL=docs.appendingPathComponent("qs-runtime-audit.json")
+        var checks:[String]=[]
+        var semanticStatus="não testado"
+        func require(_ value:Bool,_ name:String)throws{
+            guard value else{throw EngineFailure(message:name)}
+            checks.append(name)
+        }
+        var error:String?
+        do{
+            try fm.createDirectory(at:docs,withIntermediateDirectories:true)
+            let dir=docs.appendingPathComponent("audit-fixture-"+UUID().uuidString)
+            let store=Store(storageDirectory:dir)
+            try require(store.storageAvailable,"abertura de armazenamento")
+            try store.catalog(products:"Marca-X\nTop coat B",shapes:"amendoado\nquadrado\noval")
+            try require(store.state.products==["Marca-X","Top coat B"],"catálogo e hífen")
+            let assoc=Association(termo:"amendoado",associacoes:["geometria","guarda-chuva"],significado:"",orientacao:"")
+            try store.setAssociations([assoc])
+            let exported=try store.exportAssociations()
+            try store.importAssociations(exported)
+            try require(store.state.associations==[assoc],"associações, exportação e importação")
+            store.state.draft.shape="amendoado";store.state.draft.selected=["Marca-X"]
+            store.state.draft.color="preto";store.state.draft.mandatory="ferro baixo"
+            store.state.draft.mentions="@a\n@b";store.state.draft.context="A de hoje"
+            store.state.draft.nexus="quase_sem_nexo";store.state.draft.length="curta"
+            store.persistDraft()
+            var reopened=Store(storageDirectory:dir)
+            try require(reopened.state.draft==store.state.draft,"restauração do rascunho")
+            await store.generate()
+            try require(store.error==nil && store.results.count==3 && store.state.history.count==3,"geração real pelo Store e JavaScriptCore")
+            try require(store.results.allSatisfy{$0.text.contains("Marca-X") && $0.text.contains("ferro baixo") && $0.text.contains("@a") && $0.text.contains("@b")},"campos obrigatórios e menções")
+            let first=store.results[0];store.toggle(first.id)
+            try require(store.isFavorite(first.id),"favoritar")
+            var rating=FeedbackRecord(entry:first,score:0,correction:"Correção de teste",note:"Observação")
+            try require(store.saveFeedback(rating),"salvar avaliação zero")
+            reopened=Store(storageDirectory:dir)
+            try require(reopened.feedback(first.id)?.score==0 && reopened.feedback(first.id)?.correction=="Correção de teste","nota zero e correção após reabertura")
+            rating.score=nil;rating.correction="";rating.note="";rating.reasons=[]
+            try require(reopened.saveFeedback(rating) && reopened.feedback(first.id)==nil,"remover avaliação")
+            let contribution=CreativeContribution(kind:.link,origin:"amendoado",destination:"geometria",entry:first)
+            try require(reopened.saveContribution(contribution),"salvar contribuição vinculada")
+            let data=try FeedbackExport.data(reopened.feedbackRecords,contributions:reopened.state.contributions ?? [])
+            let json=try JSONSerialization.jsonObject(with:data) as! [String:Any]
+            try require((json["contribuicoes"] as? [[String:Any]])?.count==1,"exportação de contribuição")
+            reopened.state.draft.mandatory="termo — proibido"
+            let count=reopened.state.history.count
+            await reopened.generate()
+            try require(reopened.error != nil && reopened.state.history.count==count,"entrada inválida não apaga histórico")
+            reopened.state.draft.mandatory="ferro baixo"
+            reopened.state.draft.length="media"
+            reopened.setSemanticRanking(true)
+            await reopened.generate()
+            try require(reopened.error==nil && reopened.results.count==3,"geração com ranking opcional ou fallback")
+            let applied=reopened.results.allSatisfy{e in (try? JSONSerialization.jsonObject(with:Data(e.raw.utf8)) as? [String:Any])?["semanticaAplicada"] as? Bool == true}
+            semanticStatus=applied ? "ranking aplicado no simulador":"fallback sem recursos no simulador"
+            reopened.delete([first.id])
+            try require(!reopened.isFavorite(first.id) && reopened.state.contributions?.count==1,"exclusão individual preserva contribuição")
+            let state=Store(storageDirectory:dir)
+            try require(state.state.history.count==5,"persistência da exclusão e histórico")
+            // Exercise actual UIKit geometry (not only slider arithmetic).
+            for range in [1...5,0...10]{
+                let view=StopsSliderView(frame:CGRect(x:0,y:0,width:320,height:50))
+                view.slider.minimumValue=Float(range.lowerBound);view.slider.maximumValue=Float(range.upperBound)
+                view.configure(range.count);view.setNeedsLayout();view.layoutIfNeeded()
+                try require(view.stops.count==range.count,"quantidade de indicadores \(range)")
+                let track=view.slider.trackRect(forBounds:view.slider.bounds)
+                for (i,dot) in view.stops.enumerated(){
+                    let rect=view.slider.thumbRect(forBounds:view.slider.bounds,trackRect:track,value:Float(i+range.lowerBound))
+                    try require(abs(dot.frame.midX-rect.midX)<0.5 && view.dots.frame.minY>=view.slider.frame.maxY,"alinhamento e posição inferior \(range) stop \(i)")
+                }
+                var value=range.lowerBound;view.slider.onStep={value=$0}
+                view.slider.synchronize(range.lowerBound);view.slider.accessibilityIncrement()
+                try require(value==range.lowerBound+1,"incremento acessível \(range)")
+                view.slider.accessibilityDecrement()
+                try require(value==range.lowerBound,"decremento acessível \(range)")
+            }
+            let bad=docs.appendingPathComponent("bad-fixture-"+UUID().uuidString)
+            try fm.createDirectory(at:bad,withIntermediateDirectories:true)
+            let file=bad.appendingPathComponent("quase-sentido-state-v1.json")
+            let bytes=Data("{invalido".utf8);try bytes.write(to:file)
+            let corrupt=Store(storageDirectory:bad)
+            try require(!corrupt.storageAvailable && !corrupt.persist(),"armazenamento corrompido bloqueia gravação")
+            let restored=try corrupt.backupData()
+            try require(restored==bytes,"exportação original em recuperação")
+            // Render normal app UI using the synthetic audited data.
+            ui.state=state.state;ui.results=reopened.results
+        }catch let e{error=e.localizedDescription}
+        let result:[String:Any]=["success":error==nil,"checks":checks,"semantic":semanticStatus,"error":error ?? ""]
+        if let data=try? JSONSerialization.data(withJSONObject:result,options:[.prettyPrinted,.sortedKeys]){try? data.write(to:reportURL,options:.atomic)}
+    }
+}
+#endif

@@ -50,6 +50,8 @@ struct GlassSegments<Value: Hashable>: View {
                         .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 44 : 30)
                         .contentShape(Capsule())
                         .modifier(GlassSelection(selected: selected))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -60,7 +62,7 @@ struct GlassSegments<Value: Hashable>: View {
             if typeSize.isAccessibilitySize {
                 RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(uiColor: .tertiarySystemFill))
             } else {
-                Capsule().fill(Color(uiColor: .tertiarySystemFill))
+                Capsule().fill(Color(uiColor: .tertiarySystemFill)).frame(height:36)
             }
         }
     }
@@ -114,22 +116,23 @@ extension View {
 }
 
 // Native thumb and track; all touch, accessibility and display values are discrete.
-private final class DiscreteGlassSlider: UISlider {
+final class DiscreteGlassSlider: UISlider {
     var onStep: ((Int) -> Void)?
     private var grabOffset: CGFloat = 0
     private var lastStep: Int?
     private var startValue: Int = 0
 
     func snap(_ raw: Float) -> Int {
-        Int(max(minimumValue,min(maximumValue,raw)).rounded())
+        DiscreteStops.snap(Double(raw),range:Int(minimumValue)...Int(maximumValue))
     }
+    func synchronize(_ next:Int){lastStep=next;setValue(Float(next),animated:false)}
     private func thumbCenter(_ value: Float) -> CGFloat {
         thumbRect(forBounds:bounds,trackRect:trackRect(forBounds:bounds),value:value).midX
     }
     private func publish(_ next: Int) {
         let v = Float(next)
         if abs(value-v)>0.0001 { setValue(v,animated:false) }
-        if lastStep != next { lastStep=next;onStep?(next) }
+        if lastStep != next { lastStep=next;accessibilityValue="\(next) de \(Int(maximumValue))";onStep?(next) }
     }
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
         let x=touch.location(in:self).x
@@ -142,9 +145,8 @@ private final class DiscreteGlassSlider: UISlider {
     }
     private func updateAt(_ x:CGFloat) {
         let left=thumbCenter(minimumValue),right=thumbCenter(maximumValue)
-        guard abs(right-left)>0.01 else {publish(snap(value));return}
-        let ratio=max(0,min(1,(x-grabOffset-left)/(right-left)))
-        publish(snap(minimumValue+Float(ratio)*(maximumValue-minimumValue)))
+        let range=Int(minimumValue)...Int(maximumValue)
+        publish(DiscreteStops.position(Double(x),left:Double(left),right:Double(right),offset:Double(grabOffset),range:range) ?? snap(value))
     }
     override func continueTracking(_ touch:UITouch,with event:UIEvent?) -> Bool {
         let tracking=super.continueTracking(touch,with:event)
@@ -165,7 +167,7 @@ private final class DiscreteGlassSlider: UISlider {
     override func accessibilityIncrement(){publish(min(Int(maximumValue),snap(value)+1))}
     override func accessibilityDecrement(){publish(max(Int(minimumValue),snap(value)-1))}
 }
-private final class StopsSliderView:UIView{
+final class StopsSliderView:UIView{
     let slider=DiscreteGlassSlider()
     let dots=UIView()
     var stops:[UIView]=[]
@@ -216,7 +218,7 @@ private struct NativeStopsSlider:UIViewRepresentable{
             if value != next {value=next}
         }
         if !slider.isTracking && abs(slider.value-Float(value))>0.001{
-            slider.setValue(Float(value),animated:false)
+            slider.synchronize(value)
         }
     }
 }

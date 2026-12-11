@@ -8,15 +8,16 @@ struct InlineProducts:View{
             HStack{
                 Text("Produtos utilizados").font(.subheadline.weight(.medium))
                 Spacer()
-                Text("\(selection.count)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text("\(selection.count)/50").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }.padding(.bottom,4)
+            if selection.count>=50{Text("Limite de 50 produtos por geração.").font(.caption).foregroundStyle(.secondary)}
             if products.isEmpty{
                 Text("Cadastre produtos em Editar catálogo.").font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(products,id:\.self){p in
                 let chosen=selection.contains(p)
                 Button{
-                    if chosen{selection.removeAll{$0==p}}else{selection.append(p)}
+                    if chosen{selection.removeAll{$0==p}}else if selection.count<50{selection.append(p)}
                 }label:{
                     HStack(spacing:10){
                         Image(systemName:chosen ? "checkmark.circle.fill":"circle")
@@ -24,7 +25,7 @@ struct InlineProducts:View{
                         Text(p).font(.subheadline).foregroundStyle(.primary).multilineTextAlignment(.leading)
                         Spacer(minLength:0)
                     }.frame(minHeight:44,alignment:.leading).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected:[])
+                }.buttonStyle(.plain).disabled(!chosen && selection.count>=50).accessibilityAddTraits(chosen ? .isSelected:[])
             }
         }
         .sensoryFeedback(.selection,trigger:selection)

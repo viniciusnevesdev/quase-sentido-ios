@@ -30,8 +30,8 @@ enum FeedbackReasons {
 }
 enum FeedbackExport {
     static func data(_ records:[FeedbackRecord],contributions:[CreativeContribution]=[]) throws -> Data {
-        let items: [[String:Any]] = try records.map { r in
-            var row:[String:Any] = ["id":r.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:r.entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:r.date),"motor":r.entry.engine,"opcao":r.entry.option,"entrada":try JSONSerialization.jsonObject(with:Data(r.entry.input.utf8)),"metadados":try JSONSerialization.jsonObject(with:Data(r.entry.raw.utf8)),"original":r.entry.text,"motivos":r.reasons,"corrigido":r.correction == r.entry.text ? "" : r.correction,"observacao":r.note]
+        let items: [[String:Any]] = records.map { r in
+            var row:[String:Any] = ["id":r.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:r.entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:r.date),"motor":r.entry.engine,"opcao":r.entry.option,"entrada":(try? JSONSerialization.jsonObject(with:Data(r.entry.input.utf8))) ?? r.entry.input,"metadados":(try? JSONSerialization.jsonObject(with:Data(r.entry.raw.utf8))) ?? r.entry.raw,"original":r.entry.text,"motivos":r.reasons,"corrigido":r.correction == r.entry.text ? "" : r.correction,"observacao":r.note]
             row["avaliacao"]=r.verdict?.rawValue as Any? ?? NSNull()
             row["nota"]=r.score as Any? ?? NSNull()
             if r.score != nil {row["escala"]=["min":0,"max":10]}
@@ -87,7 +87,7 @@ extension CaptionEntry {
         add(["curta":"Curta","media":"Média","longa":"Longa","short":"Curta","medium":"Média","long":"Longa"][text("extensao").isEmpty ? text("length") : text("extensao")] ?? "")
         if let style=d["estilo"] as? Int {add("Estilo \(style)/5")}
         if let level=d["intensidade"] as? Int,d["estilo"]==nil{add("Intensidade \(level)/5")}
-        fields("palavras");fields("obrigatorios");fields("mencoes")
+        fields("palavras");fields("obrigatorios");for mention in d["mencoes"] as? [String] ?? []{add(mention.hasPrefix("@") ? mention:"@"+mention)}
         if !text("textoBase").isEmpty {add("Texto-base")}
         if !text("theme").isEmpty {add(text("theme"))}
         add("Motor "+engine)
