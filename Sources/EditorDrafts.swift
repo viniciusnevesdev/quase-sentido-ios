@@ -1,54 +1,131 @@
 import Foundation
+import CryptoKit
 
 // Invalid edits are deliberately separate from the validated app state.
 struct EditorBuffer: Codable, Equatable {
     var first = "", second = "", third = "", fourth = ""
 }
 enum EditorDrafts {
-    private static func directory(_ defaults: UserDefaults) -> URL? {
-        // Standard defaults are backed by an atomic Application Support file.
-        // Custom suites in unit tests stay isolated.
-        guard defaults === UserDefaults.standard else { return nil }
-        return FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first?.appendingPathComponent("EditorDrafts",isDirectory:true)
+    // An imported set is staged in an independent directory. Only committing
+    // its epoch in StoredState switches the active editor drafts.
+    private struct DraftRecord:Codable{let id:String;let buffer:EditorBuffer}
+    private static var activeDirectory:URL?
+    private static var activeEpoch:UUID?
+    static func configure(base:URL,epoch:UUID?){
+        activeEpoch=epoch
+        activeDirectory=epoch.map{base.appendingPathComponent("EditorDrafts-"+$0.uuidString,isDirectory:true)}
     }
-    private static func file(_ id:String, defaults:UserDefaults)->URL? {
-        let name=Data(id.utf8).base64EncodedString().replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"+",with:"-")
-        return directory(defaults)?.appendingPathComponent(name+".json")
+    static func path(base:URL,epoch:UUID?)->URL{
+        base.appendingPathComponent(epoch.map{"EditorDrafts-"+$0.uuidString} ?? "EditorDrafts",isDirectory:true)
     }
-    static func load(_ id: String, fallback: EditorBuffer, defaults: UserDefaults = .standard) -> EditorBuffer {
-        let backup=file(id,defaults:defaults).flatMap{try? Data(contentsOf:$0)}
-        for data in [defaults.data(forKey:"editor.draft."+id),backup].compactMap({$0}) {
-            if let value=try? JSONDecoder().decode(EditorBuffer.self,from:data){return value}
+    private static func directory(_ defaults:UserDefaults)->URL?{
+        guard defaults === UserDefaults.standard else{return nil}
+        return activeDirectory ?? FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask).first.map{path(base:$0,epoch:nil)}
+    }
+    private static func epoch(_ defaults:UserDefaults)->UUID?{
+        defaults === UserDefaults.standard ? activeEpoch:nil
+    }
+    private static func prefix(_ epoch:UUID?)->String{
+        epoch.map{"editor.draft.epoch."+$0.uuidString+"."} ?? "editor.draft."
+    }
+    private static func filename(_ id:String,epoch:UUID?)->String{
+        if epoch != nil{
+            return SHA256.hash(data:Data(id.utf8)).map{String(format:"%02x",$0)}.joined()+".json"
         }
+        return Data(id.utf8).base64EncodedString().replacingOccurrences(of:"/",with:"_").replacingOccurrences(of:"+",with:"-")+".json"
+    }
+    private static func decodedID(_ url:URL)->String?{
+        let encoded=url.deletingPathExtension().lastPathComponent.replacingOccurrences(of:"_",with:"/").replacingOccurrences(of:"-",with:"+")
+        return Data(base64Encoded:encoded).flatMap{String(data:$0,encoding:.utf8)}
+    }
+    private static func file(_ id:String,defaults:UserDefaults)->URL?{
+        directory(defaults)?.appendingPathComponent(filename(id,epoch:epoch(defaults)))
+    }
+    private static func decodeFile(_ data:Data,id:String,epoch:UUID?)->EditorBuffer?{
+        if epoch != nil{
+            guard let record=try? JSONDecoder().decode(DraftRecord.self,from:data),record.id==id else{return nil}
+            return record.buffer
+        }
+        return try? JSONDecoder().decode(EditorBuffer.self,from:data)
+    }
+    static func load(_ id:String,fallback:EditorBuffer,defaults:UserDefaults = .standard)->EditorBuffer{
+        let ep=epoch(defaults)
+        if let data=defaults.data(forKey:prefix(ep)+id),let value=try? JSONDecoder().decode(EditorBuffer.self,from:data){return value}
+        if let url=file(id,defaults:defaults),let data=try? Data(contentsOf:url),let value=decodeFile(data,id:id,epoch:ep){return value}
         return fallback
     }
-    static func save(_ value: EditorBuffer, id: String, defaults: UserDefaults = .standard) {
+    static func save(_ value:EditorBuffer,id:String,defaults:UserDefaults = .standard){
         guard let data=try? JSONEncoder().encode(value) else{return}
-        defaults.set(data,forKey:"editor.draft."+id)
+        let ep=epoch(defaults)
+        // Epoch-specific defaults are an independent fallback. Restored drafts
+        // never resurrect unrelated legacy defaults.
+        defaults.set(data,forKey:prefix(ep)+id)
         if let url=file(id,defaults:defaults){
-            do {
+            do{
                 try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
-                try data.write(to:url,options:.atomic)
-            }catch{/* Defaults retains the independent draft if the backup write fails. */}
+                let bytes=ep==nil ? data:try JSONEncoder().encode(DraftRecord(id:id,buffer:value))
+                try bytes.write(to:url,options:.atomic)
+            }catch{NSLog("Quase Nexo: rascunho de editor mantido na cópia alternativa")}
         }
     }
-    static func clear(_ id: String, defaults: UserDefaults = .standard) {
-        defaults.removeObject(forKey:"editor.draft."+id)
+    static func clear(_ id:String,defaults:UserDefaults = .standard){
+        defaults.removeObject(forKey:prefix(epoch(defaults))+id)
         if let url=file(id,defaults:defaults){try? FileManager.default.removeItem(at:url)}
     }
-    static func clearPrefix(_ prefix:String,defaults:UserDefaults = .standard){
-        let tag="editor.draft."+prefix
+    static func clearPrefix(_ idPrefix:String,defaults:UserDefaults = .standard){
+        let ep=epoch(defaults),tag=prefix(ep)+idPrefix
         for k in defaults.dictionaryRepresentation().keys where k.hasPrefix(tag){defaults.removeObject(forKey:k)}
         if let dir=directory(defaults),let urls=try? FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil){
             for url in urls where url.pathExtension=="json"{
-                let encoded=url.deletingPathExtension().lastPathComponent.replacingOccurrences(of:"_",with:"/").replacingOccurrences(of:"-",with:"+")
-                if let bytes=Data(base64Encoded:encoded),let id=String(data:bytes,encoding:.utf8),id.hasPrefix(prefix){try? FileManager.default.removeItem(at:url)}
+                let id:String?
+                if ep != nil,let data=try? Data(contentsOf:url){id=(try? JSONDecoder().decode(DraftRecord.self,from:data))?.id}
+                else{id=decodedID(url)}
+                if let id,id.hasPrefix(idPrefix){try? FileManager.default.removeItem(at:url)}
             }
         }
     }
-    static func exists(_ id: String) -> Bool {
-        UserDefaults.standard.data(forKey:"editor.draft."+id) != nil || (file(id,defaults:.standard).map{FileManager.default.fileExists(atPath:$0.path)} ?? false)
+    static func exists(_ id:String)->Bool{
+        UserDefaults.standard.data(forKey:prefix(activeEpoch)+id) != nil ||
+        (file(id,defaults:.standard).map{FileManager.default.fileExists(atPath:$0.path)} ?? false)
     }
+    static func snapshot(base:URL,epoch:UUID?,includeLegacyDefaults:Bool)throws->[String:EditorBuffer]{
+        let dir=path(base:base,epoch:epoch),fm=FileManager.default
+        var result:[String:EditorBuffer]=[:],invalid=Set<String>()
+        if fm.fileExists(atPath:dir.path){
+            for url in try fm.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil) where url.pathExtension=="json"{
+                let data=try Data(contentsOf:url)
+                if epoch != nil{
+                    guard let record=try? JSONDecoder().decode(DraftRecord.self,from:data),filename(record.id,epoch:epoch)==url.lastPathComponent else{throw CocoaError(.fileReadCorruptFile)}
+                    result[record.id]=record.buffer
+                }else{
+                    guard let id=decodedID(url) else{throw CocoaError(.fileReadCorruptFile)}
+                    if let value=decodeFile(data,id:id,epoch:nil){result[id]=value}else{invalid.insert(id)}
+                }
+            }
+        }
+        if includeLegacyDefaults{
+            let tag=prefix(epoch)
+            for (key,value) in UserDefaults.standard.dictionaryRepresentation() where key.hasPrefix(tag){
+                let id=String(key.dropFirst(tag.count))
+                if epoch==nil && id.hasPrefix("epoch."){continue}
+                if let data=value as? Data,let decoded=try? JSONDecoder().decode(EditorBuffer.self,from:data){
+                    result[id]=decoded;invalid.remove(id)
+                }else if result[id]==nil{invalid.insert(id)}
+            }
+        }
+        guard invalid.isEmpty else{throw CocoaError(.fileReadCorruptFile)}
+        return result
+    }
+    static func stage(_ drafts:[String:EditorBuffer],base:URL,epoch:UUID)throws{
+        let dir=path(base:base,epoch:epoch)
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false)
+        do{
+            for (id,buffer) in drafts{
+                try JSONEncoder().encode(DraftRecord(id:id,buffer:buffer)).write(to:dir.appendingPathComponent(filename(id,epoch:epoch)),options:.atomic)
+            }
+        }catch{try? FileManager.default.removeItem(at:dir);throw error}
+    }
+
 }
 enum EditorChecks {
     static func items(_ s: String, label: String, max: Int, length: Int, association: Bool = false) -> [String] {

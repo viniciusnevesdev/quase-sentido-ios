@@ -47,6 +47,7 @@ struct StoredState: Codable {
     var semanticRankingEnabled: Bool? = nil
     // Identity of the last full atomic commit, not a wall-clock timestamp.
     var diskRevision: UUID? = nil
+    var editorDraftEpoch: UUID? = nil
 }
 
 extension StoredState {

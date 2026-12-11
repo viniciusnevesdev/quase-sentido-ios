@@ -14,6 +14,7 @@ import Combine
         let reportURL=docs.appendingPathComponent("qs-runtime-audit.json")
         var checks:[String]=[]
         var semanticStatus="não testado"
+        var performance:PerformanceReport?
         func require(_ value:Bool,_ name:String)throws{
             guard value else{throw EngineFailure(message:name)}
             checks.append(name)
@@ -163,10 +164,41 @@ import Combine
             try require(repair.state.variation["0.6.3"]?.count==3,"somente cache inválido substituído")
             try require(repair.feedback(malformed.id)?.entry.raw==malformed.raw && repair.status.contains("avaliações"),"metadados inválidos de avaliação não travam geração nem apagam avaliação")
             try require(Store(storageDirectory:repairDir).state.history==repair.state.history,"recuperação persistida")
+            // Real file export, preview decode and atomic replacement, using
+            // synthetic fixtures only. An old backup has no editor drafts.
+            let sourceDir=docs.appendingPathComponent("backup-source-"+UUID().uuidString)
+            let source=Store(storageDirectory:sourceDir)
+            source.state=repair.state;source.state.editorDraftEpoch=UUID()
+            let editor=EditorBuffer(first:"Rascunho inválido — preservado",second:"oval")
+            try EditorDrafts.stage(["catalog":editor],base:sourceDir,epoch:source.state.editorDraftEpoch!)
+            try require(source.persist(),"origem do backup persistida")
+            let archive=try source.completeBackupData()
+            let candidate=try BackupCodec.decode(archive,supported:NativeEngine.versions)
+            try require(candidate.state.history==source.state.history && candidate.drafts?["catalog"]==editor,"backup integral inclui rascunhos e histórico")
+            let destDir=docs.appendingPathComponent("backup-destination-"+UUID().uuidString)
+            let dest=Store(storageDirectory:destDir)
+            dest.state.draft.context="Anterior";try require(dest.persist(),"destino inicial salvo")
+            try dest.restoreBackup(candidate)
+            let after=Store(storageDirectory:destDir)
+            try require(after.state.history==source.state.history && after.state.evaluations==source.state.evaluations && after.state.contributions==source.state.contributions,"restauração integral após reabertura")
+            let restoredDrafts=try EditorDrafts.snapshot(base:destDir,epoch:after.state.editorDraftEpoch,includeLegacyDefaults:false)
+            try require(restoredDrafts==["catalog":editor],"rascunhos de editores restaurados em epoch independente")
+            let safety=try BackupCodec.decode(dest.safetyBackupData(),supported:NativeEngine.versions)
+            try require(safety.state.draft.context=="Anterior","cópia anterior recuperável")
+            let legacy=try BackupCodec.decode(JSONEncoder().encode(source.state),supported:NativeEngine.versions)
+            let oldEpoch=after.state.editorDraftEpoch
+            try after.restoreBackup(legacy)
+            try require(after.state.editorDraftEpoch==oldEpoch,"backup antigo mantém rascunhos existentes")
+            var rejected=false
+            do{_=try BackupCodec.decode(Data("{invalid".utf8),supported:NativeEngine.versions)}catch{rejected=true}
+            try require(rejected,"backup inválido rejeitado antes de substituir")
+            performance=try await Task.detached(priority:.utility){try PerformanceProbe.run()}.value
+            try require(performance!.generationSeconds.count==3 && performance!.bytes>0,"benchmark local: três lotes e mil registros")
             // Render normal app UI using the synthetic audited data.
             ui.state=state.state;ui.results=reopened.results
         }catch let e{error=e.localizedDescription}
-        let result:[String:Any]=["success":error==nil,"checks":checks,"semantic":semanticStatus,"error":error ?? ""]
+        var result:[String:Any]=["success":error==nil,"checks":checks,"semantic":semanticStatus,"error":error ?? ""]
+        if let performance,let data=try? JSONEncoder().encode(performance),let json=try? JSONSerialization.jsonObject(with:data){result["performance"]=json}
         if let data=try? JSONSerialization.data(withJSONObject:result,options:[.prettyPrinted,.sortedKeys]){try? data.write(to:reportURL,options:.atomic)}
     }
 }

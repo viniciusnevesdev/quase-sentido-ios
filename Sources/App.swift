@@ -14,9 +14,14 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
     private let file: URL
     private let draftFile:URL
     private var storageHealthy = true
+    private let productionStorage:Bool
+    private var baseDirectory:URL{file.deletingLastPathComponent()}
+    private var safetyFile:URL{baseDirectory.appendingPathComponent("BackupAntesDeRestaurar.json")}
+    var hasSafetyBackup:Bool{FileManager.default.fileExists(atPath:safetyFile.path)}
     var storageAvailable:Bool{storageHealthy}
     func backupData() throws -> Data {if !storageHealthy{return try Data(contentsOf:file)};return try JSONEncoder().encode(state)}
     init(storageDirectory:URL?=nil) {
+        productionStorage=storageDirectory==nil
         let dir = storageDirectory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         file = dir.appendingPathComponent("quase-sentido-state-v1.json")
         draftFile=dir.appendingPathComponent("quase-nexo-draft-v2.json")
@@ -35,6 +40,47 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
             }
             StateDisk.restoreDraft(&state,main:file,draft:draftFile)
         } catch { storageHealthy = false; self.error = "Não foi possível abrir os dados locais. O arquivo original será preservado. \(error.localizedDescription)" }
+        if productionStorage{EditorDrafts.configure(base:dir,epoch:state.editorDraftEpoch)}
+    }
+    func completeBackupData()throws->Data{
+        if !storageHealthy{return try backupData()}
+        let drafts=try EditorDrafts.snapshot(base:baseDirectory,epoch:state.editorDraftEpoch,includeLegacyDefaults:productionStorage)
+        return try BackupCodec.encode(state,drafts:drafts)
+    }
+    func safetyBackupData()throws->Data{try Data(contentsOf:safetyFile)}
+    func restoreBackup(_ candidate:BackupCandidate)throws{
+        guard !busy else{throw BackupError(message:"Aguarde a geração terminar antes de restaurar.")}
+        let fm=FileManager.default
+        // Preserve the entire previous state before any replacement; for a
+        // damaged store, preserve the original bytes instead of empty defaults.
+        let previous=try completeBackupData()
+        let recovery=baseDirectory.appendingPathComponent("Recovery",isDirectory:true).appendingPathComponent(UUID().uuidString,isDirectory:true)
+        try fm.createDirectory(at:recovery,withIntermediateDirectories:true)
+        try previous.write(to:recovery.appendingPathComponent("BackupAnterior.json"),options:.atomic)
+        if fm.fileExists(atPath:draftFile.path){try fm.copyItem(at:draftFile,to:recovery.appendingPathComponent("RascunhoOriginal.json"))}
+        try previous.write(to:safetyFile,options:.atomic)
+        var next=candidate.state
+        next.diskRevision=UUID()
+        // Legacy backups never included editor drafts. Keep current editor
+        // drafts in that case; otherwise stage a fresh isolated epoch.
+        next.editorDraftEpoch=state.editorDraftEpoch
+        var staged:UUID?
+        if let drafts=candidate.drafts{
+            let epoch=UUID()
+            try EditorDrafts.stage(drafts,base:baseDirectory,epoch:epoch)
+            next.editorDraftEpoch=epoch;staged=epoch
+        }
+        do{try StateDisk.write(next,to:file)}
+        catch{
+            if let staged{try? fm.removeItem(at:EditorDrafts.path(base:baseDirectory,epoch:staged))}
+            throw error
+        }
+        // Commit is now durable. Old overlay/draft directories remain harmless
+        // even after an interrupted cleanup.
+        try? fm.removeItem(at:draftFile)
+        storageHealthy=true
+        if productionStorage{EditorDrafts.configure(base:baseDirectory,epoch:next.editorDraftEpoch)}
+        invalidate();state=next;error=nil
     }
     @discardableResult func persist(_ value: StoredState? = nil, reportError: Bool = true) -> Bool {
         guard storageHealthy else { if reportError { error = "Armazenamento indisponível. Os dados originais não foram sobrescritos." }; return false }
@@ -579,6 +625,10 @@ struct SettingsView: View {
     @State private var confirm=false
     @State private var backup=FeedbackDocument(data:Data())
     @State private var exportingBackup=false
+    @State private var importingBackup=false
+    @State private var candidate:BackupCandidate?
+    @State private var restoreMessage=""
+    @State private var backupFilename="QuaseNexo-backup"
     var body:some View {
         Form {
             Section("Geração") {
@@ -598,10 +648,18 @@ struct SettingsView: View {
             Section("Dados neste aparelho"){
                 LabeledContent("Legendas",value:String(store.state.history.count))
                 LabeledContent("Favoritos",value:String(store.state.history.filter(\.favorite).count))
-                Button(store.storageAvailable ? "Exportar dados locais":"Exportar arquivo original para recuperação",systemImage:"square.and.arrow.up"){
+                Button(store.storageAvailable ? "Exportar backup completo":"Exportar arquivo original para recuperação",systemImage:"square.and.arrow.up"){
                     exportLocalBackup()
                 }
-                Text(store.storageAvailable ? "Cópia JSON do catálogo, histórico, favoritos, avaliações, contribuições e preferências. Não inclui rascunhos de editores não salvos.":"Os dados locais não puderam ser abertos. Exporte o arquivo original sem modificações para recuperação.").font(.footnote).foregroundStyle(.secondary)
+                Text(store.storageAvailable ? "Cópia integral: histórico, catálogo, favoritos, avaliações, contribuições, preferências e rascunhos.":"Os dados locais não puderam ser abertos. Exporte o arquivo original sem modificações para recuperação.").font(.footnote).foregroundStyle(.secondary)
+                Button("Restaurar backup",systemImage:"square.and.arrow.down"){importingBackup=true}.disabled(store.busy)
+                if store.hasSafetyBackup{
+                    Button("Exportar cópia anterior à restauração",systemImage:"arrow.uturn.backward.circle"){
+                        do{backup=FeedbackDocument(data:try store.safetyBackupData());backupFilename="QuaseNexo-antes-de-restaurar";exportingBackup=true}
+                        catch{store.error=error.localizedDescription}
+                    }
+                }
+                if !restoreMessage.isEmpty{Text(restoreMessage).font(.footnote).foregroundStyle(.secondary)}
                 Button("Limpar memória de repetição",role:.destructive){confirm=true}
                 Text("Reinicia a memória de variação recente. O histórico completo continua protegendo contra repetições exatas. Mantém favoritos, avaliações e catálogos.").font(.footnote).foregroundStyle(.secondary)
             }
@@ -612,17 +670,34 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.8")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.9")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
+                NavigationLink { PerformanceView() } label:{Label("Diagnóstico de desempenho",systemImage:"gauge.with.dots.needle.33percent")}
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }
                 Text("Sem IA externa ou conta dentro do aplicativo. As legendas e os catálogos ficam no aparelho. Remover o app pode apagar os dados.").font(.footnote).foregroundStyle(.secondary)
             }
-        }.navigationTitle("Ajustes").fileExporter(isPresented:$exportingBackup,document:backup,contentType:.json,defaultFilename:"QuaseNexo-backup",onCompletion:backupFinished).confirmationDialog("Limpar memória de variação?",isPresented:$confirm,titleVisibility:.visible){Button("Limpar",role:.destructive){store.clearVariation()};Button("Cancelar",role:.cancel){}} message:{Text("Histórico de legendas, favoritos e catálogos serão preservados.")}
+        }.navigationTitle("Ajustes").fileExporter(isPresented:$exportingBackup,document:backup,contentType:.json,defaultFilename:backupFilename,onCompletion:backupFinished)
+        .fileImporter(isPresented:$importingBackup,allowedContentTypes:[.json],onCompletion:backupImported)
+        .sheet(item:$candidate){item in NavigationStack{BackupPreview(candidate:item){
+            do{try store.restoreBackup(item);candidate=nil;restoreMessage="Backup restaurado. Cópia anterior preservada."}
+            catch{candidate=nil;store.error=error.localizedDescription}
+        }}}.confirmationDialog("Limpar memória de variação?",isPresented:$confirm,titleVisibility:.visible){Button("Limpar",role:.destructive){store.clearVariation()};Button("Cancelar",role:.cancel){}} message:{Text("Histórico de legendas, favoritos e catálogos serão preservados.")}
     }
     private func exportLocalBackup(){
-        do { backup=FeedbackDocument(data:try store.backupData());exportingBackup=true }
+        do { backup=FeedbackDocument(data:try store.completeBackupData());backupFilename="QuaseNexo-backup";exportingBackup=true }
         catch { store.error=error.localizedDescription }
+    }
+    private func backupImported(_ result:Result<URL,Error>){
+        do{
+            let url=try result.get()
+            let access=url.startAccessingSecurityScopedResource()
+            defer{if access{url.stopAccessingSecurityScopedResource()}}
+            candidate=try BackupCodec.decode(Data(contentsOf:url),supported:NativeEngine.versions)
+        }catch{
+            if (error as? CocoaError)?.code == .userCancelled{return}
+            store.error="Não foi possível abrir o backup: "+error.localizedDescription
+        }
     }
     private func backupFinished(_ result:Result<URL,Error>){
         if case .failure(let error)=result{store.error=error.localizedDescription}

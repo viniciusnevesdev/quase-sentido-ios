@@ -85,6 +85,10 @@ jobs:
         run: |
           xcrun swiftc Sources/StateModels.swift Sources/ReviewModels.swift Tests/StateAudit.swift -o /tmp/qs-statecheck
           /tmp/qs-statecheck
+      - name: Test complete backup format and isolated editor snapshots
+        run: |
+          xcrun swiftc Sources/StateModels.swift Sources/ReviewModels.swift Sources/EditorDrafts.swift Sources/Backup.swift Tests/BackupCheck.swift -o /tmp/qs-backupcheck
+          /tmp/qs-backupcheck
       - name: Execute application and UIKit audit on iPhone simulator
         run: bash Tests/simulator-audit.sh
       - uses: actions/upload-artifact@v4
