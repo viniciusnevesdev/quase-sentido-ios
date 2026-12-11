@@ -1,0 +1,10 @@
+# Auditoria de interações — 0.3.7
+Base 0.3.6: slider aprovado fisicamente pelo usuário ("O slider está perfeito"). Implementação preservada byte a byte. Não substituir seletores da 0.3.1 por Picker segmentado: usuário rejeitou a animação do Picker na 0.3.3.
+Achados por inspeção:
+- GlassSegments usava withAnimation em toda a mutação de Store; a transação podia atingir telas/CTA. Mesma duração e Liquid Glass, escopo de animação restrito ao próprio componente. Não é prova de que a piscada anterior foi eliminada.
+- RootView observava mudanças após o render, invalidava resultados e escrevia o rascunho. Agora Binding explícito e síncrono, com comparação de valor antes de publicar, invalidar e salvar. Nenhuma janela de observação de tela para o commit; geração ainda protege token/snapshot. Rascunho mantém arquivo separado e gravação atômica. Sem adiar persistência, para não perder texto.
+- Novo rascunho construído em uma única cópia e persistido antes de publicar; preserva preferências. Troca de motor valida a opção, salva primeiro e ignora repetição; toggles idênticos não regravam dados.
+- Formatos rápidos preservados (dois + menu nativo), alvo de toque 44 pt, valor acessível do menu e texto adaptado ao Dynamic Type. Rolagem automática respeita Reduzir Movimento.
+- Outros controles usam Form, TextField, TextEditor, Menu, Toggle, Picker, ShareLink, TabView, NavigationStack, alertas e APIs nativas. ChipLayout e GlassSegments são personalizações justificadas por requisitos aprovados. Não há gestos personalizados de arraste na interface.
+- Motores, catálogos, avaliações e schema preservados. Não introduz novo motor nem migração de dados.
+Testes acrescentados: Binding real de SwiftUI, no-op, invalidação imediata, 120 alterações consecutivas de três seletores sem observador de tela, reabertura, mudança de motor, toggles e novo rascunho. Não simulam toques físicos nem garantem fluidez quadro a quadro. Pendências: animações e CTA no iPhone; avaliar outros controles somente após evidência, backup importável, criatividade e embeddings.

@@ -39,7 +39,7 @@ struct GlassSegments<Value: Hashable>: View {
                 let selected = selection == option.1
                 Button {
                     guard !selected else { return }
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) { selection = option.1 }
+                    selection = option.1
                 } label: {
                     Text(option.0)
                         .font(.subheadline.weight(selected ? .semibold : .medium))
@@ -77,6 +77,7 @@ struct GlassSegments<Value: Hashable>: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

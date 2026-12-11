@@ -50,12 +50,42 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
         guard storageHealthy else{return}
         do{try StateDisk.writeDraft(state.draft,to:draftFile)}catch{self.error="Falha ao salvar rascunho: "+error.localizedDescription}
     }
-    func invalidate() { revision = UUID(); var tx=Transaction(animation:nil);tx.disablesAnimations=true;withTransaction(tx){results=[];status=""} }
+    // A control commits a single value. Do not wait for a view-level onChange
+    // to invalidate a generation or save the draft; avoid duplicate publishes.
+    func draftBinding<Value:Equatable>(_ path:WritableKeyPath<Draft,Value>)->Binding<Value>{
+        Binding(get:{self.state.draft[keyPath:path]},set:{value in
+            guard self.state.draft[keyPath:path] != value else{return}
+            var next=self.state
+            next.draft[keyPath:path]=value
+            self.invalidate()
+            self.state=next
+            self.persistDraft()
+        })
+    }
+    var engineBinding:Binding<String>{
+        Binding(get:{self.state.engine},set:{value in
+            guard value != self.state.engine,NativeEngine.versions.contains(value) else{return}
+            var next=self.state;next.engine=value
+            if self.persist(next){self.invalidate()}
+        })
+    }
+    func invalidate() {
+        revision=UUID()
+        guard !results.isEmpty || !status.isEmpty else{return}
+        var tx=Transaction(animation:nil);tx.disablesAnimations=true
+        withTransaction(tx){
+            if !results.isEmpty{results=[]}
+            if !status.isEmpty{status=""}
+        }
+    }
     func newDraft() {
-        let old = state.draft
-        state.draft = Draft()
-        state.draft.mode = old.mode; state.draft.style = old.style; state.draft.intensity = old.intensity;state.draft.nexus=old.nexus;state.draft.length=old.length;state.draft.contextType=old.contextType
-        invalidate(); persist()
+        let old=state.draft
+        var draft=Draft()
+        draft.mode=old.mode;draft.style=old.style;draft.intensity=old.intensity
+        draft.nexus=old.nexus;draft.length=old.length;draft.contextType=old.contextType
+        draft.legacyStyle=old.legacyStyle;draft.emoji=old.emoji
+        var next=state;next.draft=draft
+        if persist(next){invalidate()}
     }
     func generate() async {
         guard !busy,storageHealthy else { if !storageHealthy{error="Armazenamento indisponível. Os dados originais estão preservados."};return }
@@ -162,8 +192,8 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
     }
     func deleteContribution(_ id:UUID){var next=state;next.contributions=(next.contributions ?? []).filter{$0.id != id};if persist(next){EditorDrafts.clear("contribution."+id.uuidString)}}
     func clearFeedback() {var next=state;next.evaluations=[];if persist(next){EditorDrafts.clearPrefix("evaluation.")}}
-    func setSemanticRanking(_ enabled:Bool){var next=state;next.semanticRankingEnabled=enabled;if persist(next){invalidate()}}
-    func setLearning(_ value: Bool) {var next=state;next.learningEnabled=value;if persist(next){invalidate()}}
+    func setSemanticRanking(_ enabled:Bool){guard (state.semanticRankingEnabled ?? false) != enabled else{return};var next=state;next.semanticRankingEnabled=enabled;if persist(next){invalidate()}}
+    func setLearning(_ value: Bool) {guard (state.learningEnabled ?? true) != value else{return};var next=state;next.learningEnabled=value;if persist(next){invalidate()}}
     func clearVariation() { var next = state; next.variation = [:]; if persist(next) { invalidate() } }
 }
 
@@ -190,12 +220,11 @@ struct RootView: View {
         .alert("Quase Nexo",isPresented:Binding(get:{store.error != nil},set:{if !$0 {store.error=nil}})) {
             Button("OK",role:.cancel){store.error=nil}
         } message: { Text(store.error ?? "") }
-        .onChange(of:store.state.draft) { _,_ in store.invalidate(); store.persistDraft() }
-        .onChange(of:store.state.engine) { _,_ in store.invalidate(); store.persist() }
     }
 }
 struct GeneratorView: View {
     @EnvironmentObject var store: Store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
     @State private var showCatalog = false
     @State private var confirmNew=false
@@ -217,38 +246,38 @@ struct GeneratorView: View {
             }
             Section {
                 if legacy {
-                    TextField("Tema",text:$store.state.draft.context,axis:.vertical).lineLimit(2...5).focused($focused)
-                    Picker("Estilo",selection:$store.state.draft.legacyStyle) { Text("Jornalístico").tag("news");Text("Fofoca").tag("gossip");Text("Institucional").tag("institution");Text("Acadêmico").tag("academic");Text("Informal").tag("casual") }
-                    Toggle("Emojis",isOn:$store.state.draft.emoji)
+                    TextField("Tema",text:store.draftBinding(\.context),axis:.vertical).lineLimit(2...5).focused($focused)
+                    Picker("Estilo",selection:store.draftBinding(\.legacyStyle)) { Text("Jornalístico").tag("news");Text("Fofoca").tag("gossip");Text("Institucional").tag("institution");Text("Acadêmico").tag("academic");Text("Informal").tag("casual") }
+                    Toggle("Emojis",isOn:store.draftBinding(\.emoji))
                     Text("Motor histórico: não recebe dados profissionais estruturados.").font(.footnote).foregroundStyle(.secondary)
                 } else {
-                    GlassSegments(title:"Tipo de texto",selection:$store.state.draft.mode,options:[("Unhas","profissional"),("Pessoal","pessoal"),("Mensagem","mensagem")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
+                    GlassSegments(title:"Tipo de texto",selection:store.draftBinding(\.mode),options:[("Unhas","profissional"),("Pessoal","pessoal"),("Mensagem","mensagem")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
                 }
             }
             if !legacy && store.state.draft.mode == "profissional" {
                 Section("Trabalho") {
-                    TextField("Procedimento",text:$store.state.draft.procedure).focused($focused)
-                    InlineShapePicker(shapes:store.state.shapes,selection:$store.state.draft.shape)
+                    TextField("Procedimento",text:store.draftBinding(\.procedure)).focused($focused)
+                    InlineShapePicker(shapes:store.state.shapes,selection:store.draftBinding(\.shape))
                         .listRowInsets(EdgeInsets(top:5,leading:16,bottom:5,trailing:16))
-                    TextField("Cor",text:$store.state.draft.color).focused($focused)
-                    TextField("Efeito",text:$store.state.draft.effect).focused($focused)
-                    TextField("Acabamento",text:$store.state.draft.finish).focused($focused)
-                    InlineProducts(products:store.state.products,selection:$store.state.draft.selected)
+                    TextField("Cor",text:store.draftBinding(\.color)).focused($focused)
+                    TextField("Efeito",text:store.draftBinding(\.effect)).focused($focused)
+                    TextField("Acabamento",text:store.draftBinding(\.finish)).focused($focused)
+                    InlineProducts(products:store.state.products,selection:store.draftBinding(\.selected))
                         .listRowInsets(EdgeInsets(top:5,leading:16,bottom:5,trailing:16))
                     Button("Editar catálogo",systemImage:"list.bullet.rectangle") { showCatalog=true }
                 }
             }
             if !legacy {
                 Section("Contexto") {
-                    GlassSegments(title:"Entrada",selection:$store.state.draft.contextType,options:[("Palavras / frases","palavras"),("Texto-base","textoBase")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
-                    TextField(store.state.draft.contextType == "palavras" ? "Uma palavra ou frase por linha" : "Escreva seu texto-base",text:$store.state.draft.context,axis:.vertical).lineLimit(3...8).focused($focused)
+                    GlassSegments(title:"Entrada",selection:store.draftBinding(\.contextType),options:[("Palavras / frases","palavras"),("Texto-base","textoBase")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
+                    TextField(store.state.draft.contextType == "palavras" ? "Uma palavra ou frase por linha" : "Escreva seu texto-base",text:store.draftBinding(\.context),axis:.vertical).lineLimit(3...8).focused($focused)
                     VStack(alignment:.leading,spacing:4){
                         Text("Termos obrigatórios").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        TextField("Uma expressão por linha",text:$store.state.draft.mandatory,axis:.vertical).lineLimit(2...5).focused($focused)
+                        TextField("Uma expressão por linha",text:store.draftBinding(\.mandatory),axis:.vertical).lineLimit(2...5).focused($focused)
                     }
                     VStack(alignment:.leading,spacing:4){
                         Text("Menções · até 5").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        TextField("@perfil",text:$store.state.draft.mentions,axis:.vertical).lineLimit(1...5).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
+                        TextField("@perfil",text:store.draftBinding(\.mentions),axis:.vertical).lineLimit(1...5).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
                     }
                 }
             }
@@ -256,20 +285,20 @@ struct GeneratorView: View {
                 if ["0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v) {
                     VStack(alignment:.leading,spacing:4) {
                         HStack { Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit() }
-                        SteppedSlider(value:$store.state.draft.style,range:1...5,label:"Estilo humorístico")
+                        SteppedSlider(value:store.draftBinding(\.style),range:1...5,label:"Estilo humorístico")
                         HStack { Text("Pseudológica");Spacer();Text("Devaneio") }.font(.caption).foregroundStyle(.secondary)
                         Text(["Predominantemente pseudológica","Pseudológica com devaneios","Equilíbrio entre estilos","Devaneio com pseudológica","Predominantemente devaneio"][max(0,min(4,store.state.draft.style-1))]).font(.footnote).foregroundStyle(.secondary)
                     }
                 }
                 if modern {
-                    GlassSegments(title:"Nexo",selection:$store.state.draft.nexus,options:[("Com nexo","com_nexo"),("Médio","medio"),("Quase sem","quase_sem_nexo")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
+                    GlassSegments(title:"Nexo",selection:store.draftBinding(\.nexus),options:[("Com nexo","com_nexo"),("Médio","medio"),("Quase sem","quase_sem_nexo")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
                 } else {
                     VStack(alignment:.leading) {
                         HStack { Text(legacy ? "Coesão" : "Intensidade");Spacer();Text("\(store.state.draft.intensity)/5").monospacedDigit().foregroundStyle(.secondary) }
-                        SteppedSlider(value:$store.state.draft.intensity,range:1...5,label:legacy ? "Coesão" : "Intensidade")
+                        SteppedSlider(value:store.draftBinding(\.intensity),range:1...5,label:legacy ? "Coesão" : "Intensidade")
                     }
                 }
-                GlassSegments(title:"Extensão",selection:$store.state.draft.length,options:[("Curta","curta"),("Média","media"),("Longa","longa")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
+                GlassSegments(title:"Extensão",selection:store.draftBinding(\.length),options:[("Curta","curta"),("Média","media"),("Longa","longa")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
             }
             if !store.results.isEmpty {
                 Section {
@@ -305,7 +334,7 @@ struct GeneratorView: View {
             }
         }
         .onChange(of:store.results.map(\.id)){_,ids in
-            if !ids.isEmpty{withAnimation(.easeInOut(duration:0.3)){proxy.scrollTo("results",anchor:.top)}}
+            if !ids.isEmpty{withAnimation(reduceMotion ? nil : .easeInOut(duration:0.3)){proxy.scrollTo("results",anchor:.top)}}
         }
         .navigationTitle("Gerar").navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -545,7 +574,7 @@ struct SettingsView: View {
     var body:some View {
         Form {
             Section("Geração") {
-                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.3" ? " · Atual" : v=="0.5.5" ? " · Histórico" : "")).tag(v)}}
+                Picker("Motor",selection:store.engineBinding){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.3" ? " · Atual" : v=="0.5.5" ? " · Histórico" : "")).tag(v)}}
                 Text("0.6.3: motor atual, com aprendizado e proteção reforçada dos dados. 0.5.5: alternativa histórica, sem as correções criativas recentes. Históricos e avaliações anteriores permanecem neste aparelho.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Avaliação e aprendizado") {
@@ -575,7 +604,7 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.6")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.7")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }

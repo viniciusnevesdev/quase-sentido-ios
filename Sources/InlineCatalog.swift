@@ -45,7 +45,7 @@ struct InlineShapePicker:View{
                 Text("Formato").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Spacer()
                 if !selection.isEmpty{
-                    Button("Limpar"){selection=""}.font(.caption).buttonStyle(.borderless)
+                    Button("Limpar"){selection=""}.font(.caption).buttonStyle(.borderless).accessibilityLabel("Limpar formato selecionado")
                 }
             }
             layout{
@@ -54,7 +54,7 @@ struct InlineShapePicker:View{
                         Text(shape.capitalized).font(.subheadline).multilineTextAlignment(.center)
                             .frame(maxWidth:.infinity,minHeight:32)
                             .modifier(GlassSelection(selected:selection==shape))
-                            .padding(3).contentShape(Rectangle())
+                            .padding(3).frame(minHeight:44).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     .background(Color.secondary.opacity(0.09),in:Capsule())
                     .accessibilityAddTraits(selection==shape ? .isSelected:[])
@@ -69,13 +69,14 @@ struct InlineShapePicker:View{
                         Button("Não informar"){selection=""}
                     }label:{
                         HStack(spacing:3){
-                            Text(others.contains(selection) ? selection.capitalized:"Outros").lineLimit(1)
+                            Text(others.contains(selection) ? selection.capitalized:"Outros").lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                             Image(systemName:"chevron.down").font(.caption2)
                         }.font(.subheadline).frame(maxWidth:.infinity,minHeight:32)
                         .modifier(GlassSelection(selected:others.contains(selection)))
-                        .padding(3).contentShape(Rectangle())
+                        .padding(3).frame(minHeight:44).contentShape(Rectangle())
                     }.buttonStyle(.plain).background(Color.secondary.opacity(0.09),in:Capsule())
                     .accessibilityLabel("Outros formatos")
+                    .accessibilityValue(others.contains(selection) ? selection.capitalized : "Nenhum dos outros formatos selecionado")
                 }
             }
             if shapes.isEmpty{Text("Cadastre formatos em Editar catálogo.").font(.footnote).foregroundStyle(.secondary)}

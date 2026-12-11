@@ -2,6 +2,7 @@
 import Foundation
 import UIKit
 import SwiftUI
+import Combine
 
 // Compiled ONLY for the isolated simulator audit. No test code in distributed IPA.
 @MainActor enum AppAudit {
@@ -106,6 +107,40 @@ import SwiftUI
             try require(!corrupt.storageAvailable && !corrupt.persist(),"armazenamento corrompido bloqueia gravação")
             let restored=try corrupt.backupData()
             try require(restored==bytes,"exportação original em recuperação")
+            // Exercise the actual Binding setters used by SwiftUI controls.
+            // A no-op must not publish or rewrite the draft. Changes must save
+            // immediately even without a RootView/onChange observing the Store.
+            let controlsDir=docs.appendingPathComponent("control-fixture-"+UUID().uuidString)
+            let interactions=Store(storageDirectory:controlsDir)
+            interactions.results=[first]
+            interactions.status="Copiado."
+            var publishes=0
+            let observation=interactions.objectWillChange.sink{_ in publishes+=1}
+            let style=interactions.draftBinding(\\.style)
+            style.wrappedValue=style.wrappedValue
+            try require(publishes==0 && interactions.results.count==1,"controle: atribuição idêntica não invalida nem publica")
+            style.wrappedValue=5
+            try require(interactions.state.draft.style==5 && interactions.results.isEmpty && interactions.status.isEmpty,"controle: alteração invalida resultados imediatamente")
+            for i in 0..<40{
+                interactions.draftBinding(\\.nexus).wrappedValue=["com_nexo","medio","quase_sem_nexo"][i%3]
+                interactions.draftBinding(\\.length).wrappedValue=["curta","media","longa"][i%3]
+                interactions.draftBinding(\\.mode).wrappedValue=["profissional","pessoal","mensagem"][i%3]
+            }
+            interactions.draftBinding(\\.context).wrappedValue="Rascunho mantido"
+            let snapshot=interactions.state.draft
+            try require(Store(storageDirectory:controlsDir).state.draft==snapshot,"controle: 120 alterações sucessivas persistidas sem observador de tela")
+            interactions.engineBinding.wrappedValue="0.5.5"
+            try require(interactions.state.engine=="0.5.5" && interactions.state.draft==snapshot,"troca de motor preserva campos")
+            let before=publishes
+            interactions.engineBinding.wrappedValue="0.5.5"
+            interactions.engineBinding.wrappedValue="inexistente"
+            try require(publishes==before && interactions.state.engine=="0.5.5","troca repetida ou inválida não publica")
+            interactions.setLearning(true);interactions.setSemanticRanking(false)
+            try require(publishes==before,"ajustes idênticos não publicam")
+            interactions.newDraft()
+            try require(interactions.state.draft.context.isEmpty && interactions.state.draft.style==snapshot.style && interactions.state.draft.nexus==snapshot.nexus && interactions.state.draft.length==snapshot.length && interactions.state.draft.mode==snapshot.mode,"novo rascunho preserva preferências")
+            try require(Store(storageDirectory:controlsDir).state.draft==interactions.state.draft,"novo rascunho persistido imediatamente")
+            _=observation
             // Render normal app UI using the synthetic audited data.
             ui.state=state.state;ui.results=reopened.results
         }catch let e{error=e.localizedDescription}
