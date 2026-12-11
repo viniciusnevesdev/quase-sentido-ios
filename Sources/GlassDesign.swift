@@ -166,7 +166,7 @@ struct ChipLayout: Layout {
     }
     func placeSubviews(in bounds:CGRect,proposal:ProposedViewSize,subviews:Subviews,cache:inout ()){
         let (_,points)=arrange(width:bounds.width,subviews:subviews)
-        for (i,p) in points.enumerated(){subviews[i].place(at:CGPoint(x:bounds.minX+p.x,y:bounds.minY+p.y),anchor:.topLeading,proposal:ProposedViewSize(width:p.width,height:p.height))}
+        for (i,p) in points.enumerated(){subviews[i].place(at:CGPoint(x:bounds.minX+p.minX,y:bounds.minY+p.minY),anchor:.topLeading,proposal:ProposedViewSize(width:p.width,height:p.height))}
     }
     private func arrange(width:CGFloat,subviews:Subviews)->(CGSize,[CGRect]){
         let w=max(1,width);var x:CGFloat=0,y:CGFloat=0,row:CGFloat=0,rects:[CGRect]=[]
