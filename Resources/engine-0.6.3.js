@@ -594,7 +594,7 @@
     const atributos = {};
     for (const k of ["cor", "efeito", "acabamento"]) {
       if (typeof input[k] === "string" && input[k].trim()) {
-        const v = input[k].trim();
+        const v = campo(input[k], k);
         if (!d.obrigatorios.includes(v)) d.obrigatorios.push(v);
         atributos[k] = v;
       }
@@ -606,19 +606,34 @@
       if (t && !units.some((x) => incluiLiteral(x, t))) units.push(stop2(t));
     };
     if (d.textoBase) add(d.textoBase);
-    let facts = [];
-    if (d.procedimento && !units.some((x) => incluiLiteral(x, d.procedimento))) facts.push(d.procedimento);
-    if (d.formato && !units.some((x) => incluiLiteral(x, d.formato))) facts.push("formato: " + d.formato);
-    for (const [key2, v] of Object.entries(d.atributos)) if (!units.some((x) => incluiLiteral(x, v))) facts.push(key2 + ": " + v);
-    if (facts.length) add(pick(["Hoje: ", "O resultado: ", ""], r) + shuffle(facts, r).join(", "));
-    const products = d.produtos.filter((p) => !units.some((x) => incluiLiteral(x, p)));
-    if (products.length) add(pick(["Produtos utilizados: ", "Para este trabalho, usei ", "Materiais: "], r) + shuffle(products, r).join(", "));
+    const missing = (v) => v && !units.some((x) => incluiLiteral(x, v));
+    const p = missing(d.procedimento) ? d.procedimento : "";
+    const f = missing(d.formato) ? d.formato : "";
+    const attrs = Object.entries(d.atributos).filter(([, v]) => missing(v));
+    const parts = [];
+    if (f) parts.push("no formato " + f);
+    for (const [k, v] of attrs) {
+      if (k === "cor") parts.push("com o tom " + v);
+      else parts.push("com " + k + " " + v);
+    }
+    const join = (items) => items.length <= 1 ? items.join("") : items.slice(0, -1).join(", ") + " e " + items.at(-1);
+    if (p) {
+      if (parts.length) add(pick(["Hoje, " + p, "O trabalho de hoje: " + p, p], r) + " " + join(shuffle(parts, r)));
+      else add(pick(["Hoje, " + p, p], r));
+    } else if (parts.length) {
+      add(pick(["O resultado ficou ", "O trabalho de hoje ficou ", "Desta vez, o resultado ficou "], r) + join(shuffle(parts, r)));
+    }
+    const products = d.produtos.filter(missing);
+    if (products.length) add(pick(["Usei ", "Para este trabalho, usei ", "Os produtos utilizados foram "], r) + join(shuffle(products, r)));
     const others = [.../* @__PURE__ */ new Set([...d.palavras, ...d.obrigatorios])].filter((x) => !units.some((u) => incluiLiteral(u, x)));
     return { units, others };
   }
   function residual(text, d) {
     let x = text;
-    for (const v of [...new Set(literais(d))].sort((a, b) => b.length - a.length)) x = x.split(v).join(" ");
+    for (const v of [...new Set(literais(d))].sort((a, b) => b.length - a.length)) {
+      const escaped = v.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+      x = x.replace(new RegExp("(?<![\\p{L}\\p{M}\\p{N}_])" + escaped + "(?![\\p{L}\\p{M}\\p{N}_])", "gu"), " ");
+    }
     return x;
   }
   function validar(text, input) {
@@ -631,11 +646,13 @@
     if (d.modo === "profissional") {
       const shapes = "quadrad[oa]s?|amendoad[oa]s?|ovais?|redond[oa]s?|bailarina|stiletto";
       const colors = "pret[oa]s?|vermelh[oa]s?|azul|rosa|verde|branc[oa]s?|nude|amarel[oa]s?|rox[oa]s?|laranja|marrom|cinza";
-      const shapeRe = new RegExp("\\b(?:formato|unhas?)\\s+(?:(?:final|ficou|ficaram|foi|\xE9|s\xE3o|est\xE1|est\xE3o|em|no|o|a)\\s+){0,5}(" + shapes + ")\\b", "giu");
-      const colorRe = new RegExp("\\b(?:cor|unhas?|esmalte|acabamento)\\s+(?:(?:ficou|ficaram|foi|\xE9|s\xE3o|est\xE1|em|o|a)\\s+){0,5}(" + colors + ")\\b", "giu");
+      const shapeRe = new RegExp("\\b(?:formato|unhas?)\\s*[:=]?\\s*(?:(?:final|ficou|ficaram|foi|\xE9|s\xE3o|est\xE1|est\xE3o|em|no|o|a)\\s+){0,5}(" + shapes + ")\\b", "giu");
+      const colorRe = new RegExp("\\b(?:cor|tom|unhas?|esmalte|acabamento)\\s*[:=]?\\s*(?:(?:ficou|ficaram|foi|\xE9|s\xE3o|est\xE1|em|o|a)\\s+){0,5}(" + colors + ")\\b", "giu");
       for (const sentence of rest.split(/(?<=[.!?])\s+|\n/u)) {
         if (/^(?:se |imagina|imagine|suponha|e se |seria |como se )/iu.test(sentence.trim())) continue;
-        if (shapeRe.test(sentence) || colorRe.test(sentence) || /\b(?:usei|utilizei|apliquei|foi usado|foi utilizado|produto utilizado|fiz|realizei)\s+[\p{L}\p{N}]/iu.test(sentence)) claims.push(sentence.trim());
+        const actual = sentence.match(/\b(?:usei|utilizei|apliquei|foi usado|foi utilizado|produtos? utilizados?(?: foram)?|fiz|realizei)\s*:?\s*(.*)$/iu);
+        const unknown = actual?.[1]?.replace(/\b(?:e|ou|com|mais|o|a|os|as)\b/giu, "").replace(/[^\p{L}\p{N}]/gu, "");
+        if (shapeRe.test(sentence) || colorRe.test(sentence) || unknown) claims.push(sentence.trim());
         shapeRe.lastIndex = 0;
         colorRe.lastIndex = 0;
       }
@@ -681,8 +698,8 @@
       ["ironia", "A luz n\xE3o precisa de um diploma em reflex\xE3o."]
     ],
     naturalidade: [
-      ["contraste", "Parecer espont\xE2neo n\xE3o exige que a espontaneidade tenha acontecido sozinha."],
-      ["circularidade", "O esfor\xE7o para parecer sem esfor\xE7o tem l\xE1 suas contradi\xE7\xF5es."]
+      ["contraste", "A naturalidade pode exigir todo um esfor\xE7o para parecer que n\xE3o exigiu esfor\xE7o."],
+      ["circularidade", "Na naturalidade, o esfor\xE7o para parecer sem esfor\xE7o tem l\xE1 suas contradi\xE7\xF5es."]
     ],
     "ferro baixo": [
       ["duplo_sentido", "Entre ferro baixo e metalurgia, a unidade de medida n\xE3o precisa escolher uma profiss\xE3o."],
@@ -737,11 +754,18 @@
     for (const { v, n } of root) {
       for (const [kind, text] of domain[n] ?? []) add(kind, text, n + ":" + kind + ":" + text, [n]);
       const custom = d.associacoes.find((x) => norm(x.termo) === norm(v) || norm(x.termo) === n);
-      const edges = [...(graph.get(n) ?? []).map((e) => ({ word: displayNode(e.to), id: e.to, rel: e.type })), ...lexicalRelations(v, d.textoBase).slice(0, 8).map((e) => ({ word: e.word, id: norm(e.word), rel: e.rel })), ...(custom?.associacoes ?? []).map((word) => ({ word, id: norm(word), rel: "personalizada" }))];
+      const edges = [...(graph.get(n) ?? []).map((e) => ({ word: displayNode(e.to), id: e.to, rel: e.type, phrases: e.frases })), ...lexicalRelations(v, d.textoBase).slice(0, 8).map((e) => ({ word: e.word, id: norm(e.word), rel: e.rel })), ...(custom?.associacoes ?? []).map((word) => ({ word, id: norm(word), rel: "personalizada" }))];
       for (const e of shuffle(edges, r).slice(0, 14)) {
         if (!safeAtom(e.word)) continue;
         const a = v, b = e.word;
         if (!safeAtom(a)) continue;
+        if (e.phrases) {
+          for (const passage of e.phrases) {
+            const segments = passage.split(/(?<=[.!?])\s+/u).filter((t) => !metare.test(t) && !/\b(?:a legenda|esta legenda|essa legenda|a conversa|essa conversa|o assunto|esse assunto|esta frase|fui parar|eu tava|gosto bastante|faz tempo que|eu queria|eu tinha|já começamos)\b/iu.test(t) && !/^(?:usei|fiz|eu |meu |minha )/iu.test(t));
+            const text2 = segments.join(" ").trim();
+            if (text2 && words(text2) >= 6 && words(text2) <= 35 && norm(text2).includes(norm(b))) add("contraste", text2, n + ":curada:" + e.id + ":" + text2, [n, e.id], "rede-curada");
+          }
+        }
         const patterns = [
           ["contraste", "Entre " + a + " e " + b + ", pelo menos a diferen\xE7a n\xE3o precisa de uma diferen\xE7a adicional."],
           ["personificacao", "Imagina " + b + " tentando resolver a parte que cabe a " + a + "."],
@@ -832,22 +856,31 @@
   }
   function combine(d, parts, r) {
     const f = factualUnits(d, r), u = [...f.units], remaining = [...f.others];
-    const add = (t) => u.push(t);
+    const add = (t) => u.push(t), bare = [];
     for (const term of shuffle(remaining, r)) {
       if (parts.some((p) => incluiLiteral(p.text, term)) || u.some((s) => incluiLiteral(s, term))) continue;
-      if (/[.!?…]$/u.test(term) || /^(?:eu |não |hoje |ontem |quando |se |meu |minha |nunca |quero |estou |tenho )/iu.test(term) && /\\b(?:fiz|foi|é|tem|está|estou|tenho|gosto|encontrei|quero|vou|chegou|vai|fez|disse|preciso)\\b/iu.test(term)) add(stop2(term));
+      if (/[.!?…]$/u.test(term) || /^(?:não |nunca |jamais )/iu.test(term) || /^(?:eu |hoje |ontem |quando |se |meu |minha |quero |estou |tenho )/iu.test(term) && /\b(?:fiz|foi|é|tem|está|estou|tenho|gosto|encontrei|quero|vou|chegou|vai|fez|disse|preciso)\b/iu.test(term)) add(stop2(term));
       else {
         const related = d.associacoes.find((x) => norm(x.termo) === norm(term))?.associacoes.filter(safeAtom) ?? [];
         const known = domain[aliases[norm(term)] ?? norm(term)]?.filter((x) => incluiLiteral(x[1], term)) ?? [];
         if (known.length) add(pick(known, r)[1]);
         else if (related.length) add("Imagina " + term + " disputando espa\xE7o com " + pick(related, r) + ".");
-        else add(pick([
-          "Se " + term + " tivesse uma dimens\xE3o a mais, a r\xE9gua teria dificuldade.",
-          "Imagina " + term + " tentando caber na mesma unidade de medida que o tempo.",
-          "Entre " + term + " e a parte que vem depois, existe pelo menos a vantagem de uma coisa n\xE3o precisar ser a outra.",
-          "Se " + term + " dependesse de um ponto de vista, o ponto teria bastante responsabilidade."
-        ], r));
+        else bare.push(term);
       }
+    }
+    if (bare.length) {
+      const phrase = bare.length === 1 ? bare[0] : bare.slice(0, -1).join(", ") + " e " + bare.at(-1);
+      if (bare.length > 1) add(pick([
+        "Entre " + phrase + ", o resto pode continuar sendo resto.",
+        "Imagina " + phrase + " na mesma p\xE1gina de um calend\xE1rio.",
+        "Se a dist\xE2ncia entre " + phrase + " pudesse ser medida, dispensar\xEDamos a parte de adivinhar."
+      ], r));
+      else add(pick([
+        "Se " + phrase + " tivesse prazo, o calend\xE1rio teria outra fun\xE7\xE3o.",
+        "Imagina " + phrase + " tentando caber numa unidade de tempo.",
+        "Entre " + phrase + " e o resto, sobra pelo menos o resto.",
+        "Se " + phrase + " dependesse de um ponto de vista, o ponto teria trabalho."
+      ], r));
     }
     const humor = parts.map((p) => p.text);
     if (humor.length && u.length > 1 && d.nexo !== "com_nexo" && r() < 0.45) {
@@ -873,7 +906,7 @@
     const semantic = Object.fromEntries(Object.entries(input.rankingSemantico ?? {}).filter(([, v]) => typeof v === "number" && Number.isFinite(v)).map(([k, v]) => [norm(k).replaceAll("_", " "), v]));
     const pool = candidates(d, r, semantic), out = [];
     const floor = words(combine(d, [], () => 0.5));
-    const ranges = { curta: [floor + 5, floor + 24, floor + 14], media: [floor + 25, floor + 49, floor + 35], longa: [floor + 50, floor + 88, floor + 63] };
+    const ranges = { curta: [floor + 3, floor + 25, floor + 14], media: [floor + 26, floor + 49, floor + 36], longa: [floor + 50, floor + 88, floor + 64] };
     const [min, max, target] = ranges[d.extensao];
     for (let i = 0; i < 3; i++) {
       let best = null, top = -Infinity;
@@ -892,7 +925,8 @@
         for (let k = 0; k < 10 && words(texto) < target; k++) {
           const more = eligible.filter((p2) => !seen.has(p2.id) && !selected.some((q) => q.text === p2.text || q.family === p2.family) && (d.nexo !== "com_nexo" || p2.path.length === 0 || !selected[0].path.length || p2.path[0] === selected[0].path[0]));
           if (!more.length) break;
-          const p = pick(more, r);
+          const connected = more.filter((p2) => p2.path.some((n2) => selected.some((q) => q.path.includes(n2))));
+          const p = pick(connected.length && d.nexo !== "quase_sem_nexo" && r() < 0.85 ? connected : more, r);
           seen.add(p.id);
           selected.push(p);
           const next = combine(d, selected, r);
@@ -907,9 +941,12 @@
         const row = { texto, versao: VERSION, nexo: d.nexo, estilo: d.estilo, extensao: d.extensao, operadorCriativo: main.kind, ideiaCriativa: id, mecanismos: [...new Set(selected.map((p) => p.kind))], percursos: selected.filter((p) => p.path.length > 1).map((p) => ({ termo: p.path[0], nos: p.path })), regras: selected.map((p) => "humor:" + p.id), familias: selected.map((p) => p.family), integracao: "literal-protegida", repetido: false, palavras: words(texto), limiteEntrada: floor, semanticaAplicada: Object.keys(input.rankingSemantico ?? {}).length > 0 };
         let s = -Math.abs(words(texto) - target) * 0.18 + preferenceScore(row, model) + r() * 1.5;
         if (words(texto) < min || words(texto) > max) continue;
-        s += selected.reduce((a, p) => a + (p.origin === "personalizada" ? 2 : p.path.length ? 0.7 : 0) + Math.max(-0.4, Math.min(0.4, p.semantic * 0.4)), 0);
+        s += selected.reduce((a, p) => a + (p.origin === "personalizada" ? 2 : p.origin === "rede-curada" ? 1.7 : p.origin === "curado" ? 1.5 : p.path.length ? 0.1 : 0) + Math.max(-0.4, Math.min(0.4, p.semantic * 0.4)), 0);
         s -= recent.filter((x) => x.ideiaCriativa === id || ending(x.texto ?? "") === ending(texto)).length * 4;
         s -= out.filter((x) => x.operadorCriativo === main.kind).length * 1.5;
+        if (d.estilo <= 2) s += selected.filter((p) => p.path.length <= 1 && p.origin !== "absurdo").length * 0.6;
+        else s += selected.filter((p) => p.path.length > 1).length * (d.estilo - 2) * 0.3;
+        if (d.nexo !== "quase_sem_nexo") s -= Math.max(0, new Set(selected.flatMap((p) => p.path.slice(0, 1))).size - 1) * 1.4;
         s -= out.filter((x) => ending(x.texto) === ending(texto)).length * 8;
         s -= selected.reduce((a, p) => a + recent.slice(-12).filter((x) => x.familias?.includes(p.family)).length * 0.35, 0);
         if (d.nexo === "quase_sem_nexo" && selected.some((p) => p.origin === "absurdo")) s += 4;

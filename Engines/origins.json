@@ -674,7 +674,7 @@
   {
     "engine": "0.6.3",
     "file": "Engines/0.6.3/motor.mjs",
-    "sha256": "f2d41a696bee0ba4a7c04555f5568e700b24d50fc1348084725372e14c045d52",
+    "sha256": "a387dccda0603d6eaf3311fdf17b32da0729e5728f14e27fa2878ce5f949b000",
     "matrix": "auditoria integral e composição protegida"
   }
 ]

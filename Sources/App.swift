@@ -540,6 +540,8 @@ struct GlossaryView: View {
 struct SettingsView: View {
     @EnvironmentObject var store:Store
     @State private var confirm=false
+    @State private var backup=FeedbackDocument(data:Data())
+    @State private var exportingBackup=false
     var body:some View {
         Form {
             Section("Geração") {
@@ -560,7 +562,7 @@ struct SettingsView: View {
                 LabeledContent("Legendas",value:String(store.state.history.count))
                 LabeledContent("Favoritos",value:String(store.state.history.filter(\.favorite).count))
                 Button(store.storageAvailable ? "Exportar dados locais":"Exportar arquivo original para recuperação",systemImage:"square.and.arrow.up"){
-                    do{backup=FeedbackDocument(data:try store.backupData());exportingBackup=true}catch{store.error=error.localizedDescription}
+                    exportLocalBackup()
                 }
                 Text(store.storageAvailable ? "Cópia JSON do catálogo, histórico, favoritos, avaliações, contribuições e preferências. Não inclui rascunhos de editores não salvos.":"Os dados locais não puderam ser abertos. Exporte o arquivo original sem modificações para recuperação.").font(.footnote).foregroundStyle(.secondary)
                 Button("Limpar memória de repetição",role:.destructive){confirm=true}
@@ -579,8 +581,16 @@ struct SettingsView: View {
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }
                 Text("Sem IA externa ou conta dentro do aplicativo. As legendas e os catálogos ficam no aparelho. Remover o app pode apagar os dados.").font(.footnote).foregroundStyle(.secondary)
             }
-        }.navigationTitle("Ajustes").fileExporter(isPresented:$exportingBackup,document:backup,contentType:.json,defaultFilename:"QuaseNexo-backup"){result in if case .failure(let error)=result{store.error=error.localizedDescription}}.confirmationDialog("Limpar memória de variação?",isPresented:$confirm,titleVisibility:.visible){Button("Limpar",role:.destructive){store.clearVariation()};Button("Cancelar",role:.cancel){}} message:{Text("Histórico de legendas, favoritos e catálogos serão preservados.")}
+        }.navigationTitle("Ajustes").fileExporter(isPresented:$exportingBackup,document:backup,contentType:.json,defaultFilename:"QuaseNexo-backup",onCompletion:backupFinished).confirmationDialog("Limpar memória de variação?",isPresented:$confirm,titleVisibility:.visible){Button("Limpar",role:.destructive){store.clearVariation()};Button("Cancelar",role:.cancel){}} message:{Text("Histórico de legendas, favoritos e catálogos serão preservados.")}
     }
+    private func exportLocalBackup(){
+        do { backup=FeedbackDocument(data:try store.backupData());exportingBackup=true }
+        catch { store.error=error.localizedDescription }
+    }
+    private func backupFinished(_ result:Result<URL,Error>){
+        if case .failure(let error)=result{store.error=error.localizedDescription}
+    }
+
 }
 
 struct LexicalLicensesView: View {
