@@ -116,17 +116,17 @@ import Combine
             interactions.status="Copiado."
             var publishes=0
             let observation=interactions.objectWillChange.sink{_ in publishes+=1}
-            let style=interactions.draftBinding(\\.style)
+            let style=interactions.draftBinding(\.style)
             style.wrappedValue=style.wrappedValue
             try require(publishes==0 && interactions.results.count==1,"controle: atribuição idêntica não invalida nem publica")
             style.wrappedValue=5
             try require(interactions.state.draft.style==5 && interactions.results.isEmpty && interactions.status.isEmpty,"controle: alteração invalida resultados imediatamente")
             for i in 0..<40{
-                interactions.draftBinding(\\.nexus).wrappedValue=["com_nexo","medio","quase_sem_nexo"][i%3]
-                interactions.draftBinding(\\.length).wrappedValue=["curta","media","longa"][i%3]
-                interactions.draftBinding(\\.mode).wrappedValue=["profissional","pessoal","mensagem"][i%3]
+                interactions.draftBinding(\.nexus).wrappedValue=["com_nexo","medio","quase_sem_nexo"][i%3]
+                interactions.draftBinding(\.length).wrappedValue=["curta","media","longa"][i%3]
+                interactions.draftBinding(\.mode).wrappedValue=["profissional","pessoal","mensagem"][i%3]
             }
-            interactions.draftBinding(\\.context).wrappedValue="Rascunho mantido"
+            interactions.draftBinding(\.context).wrappedValue="Rascunho mantido"
             let snapshot=interactions.state.draft
             try require(Store(storageDirectory:controlsDir).state.draft==snapshot,"controle: 120 alterações sucessivas persistidas sem observador de tela")
             interactions.engineBinding.wrappedValue="0.5.5"
