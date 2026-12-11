@@ -100,21 +100,34 @@ struct DraftOverlay:Codable {
 enum GenerationPayload {
     // The variation cache is expendable; the complete history is independent.
     // Only well-formed rows may cross the JS bridge.
+    private static func validMetadata(_ row:[String:Any])->Bool {
+        guard let text=row["texto"] as? String,!text.isEmpty else{return false}
+        for key in ["familias","mecanismos","regras","humor"]{
+            if let value=row[key],!(value is NSNull),!(value is [String]){return false}
+        }
+        if let paths=row["percursos"],!(paths is NSNull){
+            guard let list=paths as? [[String:Any]] else{return false}
+            for path in list {
+                if let nodes=path["nos"],!(nodes is NSNull),!(nodes is [String]){return false}
+            }
+        }
+        return true
+    }
     static func validVariation(_ raw:[String])->[String]{
         raw.filter { text in
             guard let value=try? JSONSerialization.jsonObject(with:Data(text.utf8)),
-                  let row=value as? [String:Any],let caption=row["texto"] as? String,!caption.isEmpty else{return false}
-            for key in ["familias","mecanismos","regras"]{
-                if let value=row[key],!(value is [String]){return false}
-            }
-            return true
+                  let row=value as? [String:Any] else{return false}
+            return validMetadata(row)
         }
+    }
+    static func eligibleForLearning(_ record:FeedbackRecord)->Bool{
+        ["0.6.0","0.6.1","0.6.2","0.6.3"].contains(record.entry.engine)
     }
     static func training(_ records:[FeedbackRecord])->[[String:Any]]{
         records.sorted{$0.date<$1.date}.compactMap{record in
-            guard ["0.6.0","0.6.1","0.6.2","0.6.3"].contains(record.entry.engine),
+            guard eligibleForLearning(record),
                   let metadata=try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)),
-                  let rowMetadata=metadata as? [String:Any] else{return nil}
+                  let rowMetadata=metadata as? [String:Any],validMetadata(rowMetadata) else{return nil}
             var row:[String:Any]=["reasons":record.reasons,"metadata":rowMetadata,"correction":record.correction]
             if let score=record.score{row["score"]=score}
             else if let verdict=record.verdict{row["verdict"]=verdict.rawValue}

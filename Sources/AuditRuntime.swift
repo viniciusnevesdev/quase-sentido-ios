@@ -151,12 +151,17 @@ import Combine
             repair.state.semanticRankingEnabled=false
             repair.state.variation["0.6.3"]=["null","{invalid","42","{}", #"{"texto":42}"#]
             repair.state.engine="0.6.3"
+            var malformed=first
+            malformed.raw=#"{"texto":"Legenda","percursos":[null]}"#
+            repair.state.evaluations=[FeedbackRecord(entry:malformed,score:5)]
+            repair.state.learningEnabled=true
             let oldIDs=Set(repair.state.history.map(\.id))
             try require(repair.persist(),"fixture de cache inválido salvo")
             await repair.generate()
             try require(repair.error==nil && repair.results.count==3 && repair.status.contains("reparada"),"geração recupera cache inválido")
             try require(oldIDs.isSubset(of:Set(repair.state.history.map(\.id))) && repair.state.history.count==oldIDs.count+3,"recuperação mantém histórico integral")
             try require(repair.state.variation["0.6.3"]?.count==3,"somente cache inválido substituído")
+            try require(repair.feedback(malformed.id)?.entry.raw==malformed.raw && repair.status.contains("avaliações"),"metadados inválidos de avaliação não travam geração nem apagam avaliação")
             try require(Store(storageDirectory:repairDir).state.history==repair.state.history,"recuperação persistida")
             // Render normal app UI using the synthetic audited data.
             ui.state=state.state;ui.results=reopened.results

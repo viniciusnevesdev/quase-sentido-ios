@@ -50,6 +50,11 @@ import Foundation
     precondition(GenerationPayload.validVariation(["invalid","null","[]","42","{}",valid])==[valid])
     let badFamily=try String(data:JSONSerialization.data(withJSONObject:["texto":"Legítima","familias":3]),encoding:.utf8)!
     precondition(GenerationPayload.validVariation([badFamily,valid])==[valid])
+    var malformedEntry=entry;malformedEntry.engine="0.6.3"
+    malformedEntry.raw=#"{"texto":"legenda","percursos":[null]}"#
+    var goodEntry=malformedEntry;goodEntry.raw=#"{"texto":"legenda","percursos":[{"nos":["a","b"]}]}"#
+    let training=GenerationPayload.training([FeedbackRecord(entry:malformedEntry,score:2),FeedbackRecord(entry:goodEntry,score:9)])
+    precondition(training.count==1 && training[0]["score"] as? Int==9)
     // A corrupt file must not be implicitly overwritten by read.
     let bad=dir.appendingPathComponent("broken.json");let bytes=Data("{broken".utf8);try bytes.write(to:bad)
     do{_=try StateDisk.read(bad);preconditionFailure("Corrupt file accepted")}catch{}

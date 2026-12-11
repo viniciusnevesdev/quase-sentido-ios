@@ -126,7 +126,7 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
                 let feedback=GenerationPayload.training(evaluations)
                 let allTexts=storedHistory.map(\.text)
                 let response=try NativeEngine.call(v, "run", [input,past,NSNull(),feedback,allTexts])
-                return (response,validCache)
+                return (response,validCache,evaluations.filter(GenerationPayload.eligibleForLearning).count-feedback.count)
             }.value
             let response=generated.0
             guard revision == token,state.draft==d,state.engine==v else { return }
@@ -147,6 +147,10 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
             if generated.1.count != h.count {
                 let repair="Memória de variação reparada; histórico preservado."
                 status=status.isEmpty ? repair : status+" "+repair
+            }
+            if generated.2>0{
+                let notice="Algumas avaliações não puderam ser usadas no aprendizado; continuam salvas."
+                status=status.isEmpty ? notice : status+" "+notice
             }
         } catch { if revision == token && state.draft==d && state.engine==v { self.error = error.localizedDescription } }
     }
