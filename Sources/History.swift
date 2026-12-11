@@ -35,6 +35,7 @@ struct ArchiveView: View {
             (!favorites || e.favorite) && (search.isEmpty || e.text.localizedCaseInsensitiveContains(search) || e.inputTags.contains{$0.localizedCaseInsensitiveContains(search)} || e.baseText.localizedCaseInsensitiveContains(search))
         }
     }
+    private var groups:[HistoryGroup]{HistoryGroup.make(visible)}
     var body:some View{
         List{
             if visible.isEmpty{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}

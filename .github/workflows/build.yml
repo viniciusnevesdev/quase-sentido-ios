@@ -26,31 +26,6 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as f: f.write('DEVELOPER_DIR='+path+'/Contents/Developer\n')
           print('Selected',path)
           PYSDK
-      - name: Test original engines and bundles
-        run: |
-          node Tests/test.mjs
-          node Engines/0.6.0/teste-expansao.mjs
-          node Engines/0.6.0/teste-lexical.mjs
-          node Tests/feedback.mjs
-          node Tests/feedback-numeric.mjs
-          node Tests/full-audit.mjs
-      - name: Test installed engines on Apple JavaScriptCore
-        run: |
-          set -euo pipefail
-          xcrun swiftc -O Sources/Engine.swift Tests/JavaScriptCoreCheck.swift -framework JavaScriptCore -o /tmp/qs-jscheck
-          /tmp/qs-jscheck "$PWD/Resources"
-      - name: Test persistent editor drafts
-        run: |
-          xcrun swiftc Sources/EditorDrafts.swift Tests/EditorDraftCheck.swift -o /tmp/qs-editcheck
-          /tmp/qs-editcheck
-      - name: Test review migration and export
-        run: |
-          xcrun swiftc Sources/ReviewModels.swift Tests/ReviewCheck.swift -o /tmp/qs-reviewcheck
-          /tmp/qs-reviewcheck
-      - name: Test full state migration, persistence and slider geometry math
-        run: |
-          xcrun swiftc Sources/StateModels.swift Sources/ReviewModels.swift Tests/StateAudit.swift -o /tmp/qs-statecheck
-          /tmp/qs-statecheck
       - name: Compile native SwiftUI app
         shell: bash
         run: |
@@ -85,6 +60,31 @@ jobs:
           name: QuaseSentido-iOS-IPA
           path: QuaseSentido.ipa
           retention-days: 3
+      - name: Test original engines and bundles
+        run: |
+          node Tests/test.mjs
+          node Engines/0.6.0/teste-expansao.mjs
+          node Engines/0.6.0/teste-lexical.mjs
+          node Tests/feedback.mjs
+          node Tests/feedback-numeric.mjs
+          node Tests/full-audit.mjs
+      - name: Test installed engines on Apple JavaScriptCore
+        run: |
+          set -euo pipefail
+          xcrun swiftc -O Sources/Engine.swift Tests/JavaScriptCoreCheck.swift -framework JavaScriptCore -o /tmp/qs-jscheck
+          /tmp/qs-jscheck "$PWD/Resources"
+      - name: Test persistent editor drafts
+        run: |
+          xcrun swiftc Sources/EditorDrafts.swift Tests/EditorDraftCheck.swift -o /tmp/qs-editcheck
+          /tmp/qs-editcheck
+      - name: Test review migration and export
+        run: |
+          xcrun swiftc Sources/ReviewModels.swift Tests/ReviewCheck.swift -o /tmp/qs-reviewcheck
+          /tmp/qs-reviewcheck
+      - name: Test full state migration, persistence and slider geometry math
+        run: |
+          xcrun swiftc Sources/StateModels.swift Sources/ReviewModels.swift Tests/StateAudit.swift -o /tmp/qs-statecheck
+          /tmp/qs-statecheck
       - name: Execute application and UIKit audit on iPhone simulator
         run: bash Tests/simulator-audit.sh
       - uses: actions/upload-artifact@v4

@@ -62,7 +62,10 @@ import SwiftUI
             reopened.setSemanticRanking(true)
             await reopened.generate()
             try require(reopened.error==nil && reopened.results.count==3,"geração com ranking opcional ou fallback")
-            let applied=reopened.results.allSatisfy{e in (try? JSONSerialization.jsonObject(with:Data(e.raw.utf8)) as? [String:Any])?["semanticaAplicada"] as? Bool == true}
+            let applied=reopened.results.allSatisfy{e in
+                guard let data=try? JSONSerialization.jsonObject(with:Data(e.raw.utf8)),let row=data as? [String:Any] else{return false}
+                return row["semanticaAplicada"] as? Bool == true
+            }
             semanticStatus=applied ? "ranking aplicado no simulador":"fallback sem recursos no simulador"
             reopened.delete([first.id])
             try require(!reopened.isFavorite(first.id) && reopened.state.contributions?.count==1,"exclusão individual preserva contribuição")
