@@ -1,0 +1,8 @@
+# 0.3.2 — feedback C009
+Consolida uma rodada de usabilidade em vez de dois IPAs.
+- Compactação de segmentos e CTA, espaçamento menor, controle de cinco stops alinhados e feedback tátil; barra de abas nativa preservada.
+- Histórico com tags de entradas reais e busca por tags/texto, grupo por UUID em novas gerações. Registros anteriores sem ID permanecem individuais; favoritos, exclusão individual e ações preservados.
+- Avaliações: nota 0–10 inteira, sem nota automática ao abrir, categoria antiga preservada sem conversão, razões compactas, correção com original preenchido, rascunho separado e salvamento explícito. Exportação v3 inclui original, versão corrigida somente se alterada, nota/escala, categoria e contribuições. Contribuições avulsas e vinculadas, editáveis; não viram regras automaticamente.
+- 0.6.2 opcional: pesos proporcionais à nota, categoria antiga compatível, exclusão de erros factuais; filtro de alguns remates metalinguísticos conhecidos, operadores iniciais de ruptura sem nexo, ironia e sarcasmo. Todos os candidatos passam pelo validador. Não garante que toda metalinguagem seja eliminada ou que o humor seja bom; operadores experimentais têm repertório inicial limitado. Não alterar 12 motores anteriores. Seleção anterior preservada.
+- Ajustes por finalidade e explicações; laboratório semântico com tempo de comparação e resultado explicado; integração ainda condicionada à avaliação no iPhone. Sem IA generativa local.
+- Pendente: validação física de interface e fluxos, teste de embeddings real e eventual integração, aprofundamento de humor e revisão humana. Bundle dev.quasesentido.ios preservado.

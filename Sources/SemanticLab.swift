@@ -49,6 +49,8 @@ struct SemanticLabView:View{
     @State private var busy=false
     @State private var message=""
     @State private var matches:[SemanticMatch]=[]
+    @State private var elapsed:Double?=nil
+    @State private var comparedQuery=""
     var body:some View{
         Form{
             Section("Modelo da Apple"){
@@ -65,34 +67,36 @@ struct SemanticLabView:View{
                         }
                     }.disabled(busy)
                 }
-                Text("O download inicial, quando necessário, é feito pela Apple. A comparação usa o modelo local. Não depende de Apple Intelligence.").font(.footnote).foregroundStyle(.secondary)
+                Text("Compara significados usando representações numéricas de palavras (embeddings). O modelo funciona no aparelho; se necessário, a Apple baixa os recursos inicialmente.").font(.footnote).foregroundStyle(.secondary)
             }
-            Section("Experimento"){
+            Section("Comparação de significados"){
+                Text("Informe uma expressão e, abaixo, as palavras que deseja comparar com ela. Uma por linha.").font(.footnote).foregroundStyle(.secondary)
                 TextField("Termo ou expressão",text:$query,axis:.vertical)
-                TextEditor(text:$candidates).frame(minHeight:140)
+                TextField("Palavras candidatas",text:$candidates,axis:.vertical).lineLimit(4...9)
                 Button("Comparar associações",systemImage:"point.3.connected.trianglepath.dotted"){
-                    busy=true;matches=[];message=""
+                    busy=true;matches=[];message="";elapsed=nil;comparedQuery=query
                     let q=query.trimmingCharacters(in:.whitespacesAndNewlines)
                     let list=Array(Set(candidates.components(separatedBy:.newlines).map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}.filter{!$0.isEmpty})).sorted().prefix(24)
                     let terms=Array(list)
                     Task{
                         defer{busy=false}
-                        do{matches=try await Task.detached(priority:.userInitiated){try SemanticLab.compare(q,candidates:terms)}.value}
+                        do{let start=Date();matches=try await Task.detached(priority:.userInitiated){try SemanticLab.compare(q,candidates:terms)}.value;elapsed=Date().timeIntervalSince(start)}
                         catch{message=error.localizedDescription}
                     }
-                }.disabled(!available || busy || query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || query.count>250 || candidates.count>2000)
+                }.disabled(!available || busy || query.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || query.count>250 || candidates.count>2000 || candidates.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 if busy{ProgressView()}
                 if !message.isEmpty{Text(message).font(.footnote)}
             }
             if !matches.isEmpty{
-                Section("Proximidade vetorial"){
+                Section("Semelhança com "+comparedQuery){
+                    if let elapsed{LabeledContent("Tempo da comparação",value:elapsed.formatted(.number.precision(.fractionLength(2)))+" s")}
                     ForEach(matches){m in
                         LabeledContent(m.term,value:m.similarity.formatted(.number.precision(.fractionLength(3))))
                     }
-                    Text("Cosseno de −1 a 1. Não é probabilidade nem prova de significado. A comparação ainda não modifica a geração.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Quanto maior o número (entre −1 e 1), maior a proximidade matemática. Não é uma porcentagem nem garantia de sentido correto. O experimento não altera suas legendas.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
-        }.navigationTitle("Laboratório semântico").onAppear{check()}
+        }.listSectionSpacing(10).navigationTitle("Laboratório semântico").onAppear{check()}
     }
     private func check(){
         let m=NLContextualEmbedding(language:.portuguese)

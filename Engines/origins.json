@@ -646,5 +646,17 @@
     "file": "Engines/0.6.1/motor.mjs",
     "sha256": "589abe15ab65b5c5a8096f88f85ceadaa063b3f3e50ebdc1c74a3741a7af0574",
     "matrix": "camada adaptativa local sobre 0.6.0"
+  },
+  {
+    "engine": "0.6.2",
+    "file": "Engines/0.6.2/humor.mjs",
+    "sha256": "e7be8c5134a9669080d11c2f9af9745595b70fa14c535d3ce68a9a5389ea457f",
+    "matrix": "novo adaptativo numérico e operadores experimentais"
+  },
+  {
+    "engine": "0.6.2",
+    "file": "Engines/0.6.2/motor.mjs",
+    "sha256": "00cdea8531f3cd7b19b30b2520b9aeef732817c6be57796f6a5e27004f981c1e",
+    "matrix": "novo adaptativo numérico e operadores experimentais"
   }
 ]

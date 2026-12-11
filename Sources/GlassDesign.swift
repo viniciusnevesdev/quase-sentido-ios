@@ -46,7 +46,7 @@ struct GlassSegments<Value: Hashable>: View {
                         .foregroundStyle(selected ? Color.primary : Color.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 5)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 2)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .contentShape(Capsule())
                         .modifier(GlassSelection(selected: selected))
@@ -55,7 +55,7 @@ struct GlassSegments<Value: Hashable>: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(2)
         .background {
             if typeSize.isAccessibilitySize {
                 RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(uiColor: .tertiarySystemFill))
@@ -65,7 +65,7 @@ struct GlassSegments<Value: Hashable>: View {
         }
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             if #available(iOS 26.0, *) {
@@ -90,15 +90,14 @@ struct GlassGenerateButton: View {
             Text(title).font(.headline).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 44)
-        .padding(.vertical, 3)
     }
     var body: some View {
         Group {
             if #available(iOS 26.0, *) {
-                Button(action: action) { label }
-                    .buttonStyle(.glassProminent)
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.large)
+                Button(action: action) {
+                    label.foregroundStyle(.white)
+                        .glassEffect(.regular.tint(Color.accentColor).interactive(), in: Capsule())
+                }.buttonStyle(.plain)
             } else {
                 Button(action: action) {
                     label.foregroundStyle(.white)
@@ -118,5 +117,65 @@ extension View {
         } else {
             self.buttonStyle(.bordered).buttonBorderShape(.capsule)
         }
+    }
+}
+
+// Discrete stops are drawn on the actual track; gesture and accessibility both use the same integer mapping.
+struct SteppedSlider: View {
+    @Binding var value:Int
+    let range:ClosedRange<Int>
+    let label:String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body:some View {
+        GeometryReader { g in
+            let inset:CGFloat=14
+            let span=max(1,g.size.width-2*inset)
+            let count=max(1,range.upperBound-range.lowerBound)
+            let fraction=CGFloat(max(range.lowerBound,min(range.upperBound,value))-range.lowerBound)/CGFloat(count)
+            ZStack(alignment:.leading) {
+                Capsule().fill(Color.secondary.opacity(0.20)).frame(width:span,height:5).offset(x:inset)
+                Capsule().fill(Color.accentColor).frame(width:max(0,span*fraction),height:5).offset(x:inset)
+                ForEach(Array(range),id:\.self){i in
+                    Circle().fill(i<=value ? Color.accentColor : Color.secondary)
+                        .frame(width:7,height:7).offset(x:inset+span*CGFloat(i-range.lowerBound)/CGFloat(count)-3.5)
+                }
+                Circle().fill(Color(uiColor:.systemBackground)).overlay{Circle().strokeBorder(Color.secondary.opacity(0.35),lineWidth:1)}
+                    .shadow(color:.black.opacity(0.16),radius:2,y:1).frame(width:28,height:28).offset(x:span*fraction)
+            }
+            .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance:0).onChanged{g in
+                let t=max(0,min(1,(g.location.x-inset)/span))
+                let v=range.lowerBound+Int((t*CGFloat(count)).rounded())
+                if v != value {withAnimation(reduceMotion ? nil : .easeOut(duration:0.10)){value=v}}
+            })
+        }.frame(height:44)
+        .accessibilityElement(children:.ignore).accessibilityLabel(label)
+        .accessibilityValue("\(value) de \(range.upperBound)")
+        .accessibilityAdjustableAction{direction in
+            switch direction{case .increment:value=min(range.upperBound,value+1);case .decrement:value=max(range.lowerBound,value-1);@unknown default:break}
+        }.sensoryFeedback(.selection,trigger:value)
+    }
+}
+
+// Content-driven chip wrapping; no fixed column count or horizontal clipping.
+struct ChipLayout: Layout {
+    var spacing:CGFloat=6
+    func sizeThatFits(proposal:ProposedViewSize,subviews:Subviews,cache:inout ())->CGSize{
+        arrange(width:proposal.width ?? 320,subviews:subviews).0
+    }
+    func placeSubviews(in bounds:CGRect,proposal:ProposedViewSize,subviews:Subviews,cache:inout ()){
+        let (_,points)=arrange(width:bounds.width,subviews:subviews)
+        for (i,p) in points.enumerated(){subviews[i].place(at:CGPoint(x:bounds.minX+p.x,y:bounds.minY+p.y),anchor:.topLeading,proposal:ProposedViewSize(width:p.width,height:p.height))}
+    }
+    private func arrange(width:CGFloat,subviews:Subviews)->(CGSize,[CGRect]){
+        let w=max(1,width);var x:CGFloat=0,y:CGFloat=0,row:CGFloat=0,rects:[CGRect]=[]
+        for sub in subviews{
+            let ideal=sub.sizeThatFits(.unspecified)
+            let size=sub.sizeThatFits(ProposedViewSize(width:min(w,ideal.width),height:nil))
+            if x>0 && x+size.width>w{x=0;y+=row+spacing;row=0}
+            rects.append(CGRect(x:x,y:y,width:size.width,height:size.height));x+=size.width+spacing;row=max(row,size.height)
+        }
+        return (CGSize(width:w,height:y+row),rects)
     }
 }

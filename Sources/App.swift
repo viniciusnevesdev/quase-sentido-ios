@@ -33,24 +33,20 @@ struct Draft: Codable, Equatable {
             d["obrigatorios"] = unique(lines(mandatory) + [color,effect,finish].map(clean).filter { !$0.isEmpty })
         }
         if contextType == "textoBase" { d["textoBase"] = context } else { d["palavras"] = lines(context) }
-        if ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1"].contains(version) { d["nexo"] = nexus }
-        if ["0.5.5","0.6.0","0.6.1"].contains(version) { d["estilo"] = style; d["associacoes"] = try NativeEngine.object(associations) }
+        if ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1","0.6.2"].contains(version) { d["nexo"] = nexus }
+        if ["0.5.5","0.6.0","0.6.1","0.6.2"].contains(version) { d["estilo"] = style; d["associacoes"] = try NativeEngine.object(associations) }
         return d
     }
 }
-struct CaptionEntry: Codable, Identifiable, Equatable {
-    var id = UUID(), date = Date()
-    var engine: String, text: String, raw: String, input: String, option: Int
-    var favorite = false
-}
 struct StoredState: Codable {
-    var engine = "0.6.1", draft = Draft()
+    var engine = "0.6.2", draft = Draft()
     var products: [String] = [], shapes = ["quadrado","oval","amendoado","bailarina","stiletto","redondo"]
     var associations: [Association] = []
     var history: [CaptionEntry] = []
     var variation: [String:[String]] = [:]
     var evaluations: [FeedbackRecord]? = nil
     var learningEnabled: Bool? = nil
+    var contributions: [CreativeContribution]? = nil
 }
 @MainActor final class Store: ObservableObject {
     @Published var state = StoredState()
@@ -95,9 +91,17 @@ struct StoredState: Codable {
             let data = try d.input(version: v, associations: a)
             var publicInput = data; publicInput.removeValue(forKey: "associacoes")
             let inputJSON = String(decoding: try JSONSerialization.data(withJSONObject: publicInput, options: [.sortedKeys]), as: UTF8.self)
-            let training: [[String:Any]] = (state.learningEnabled ?? true) && v == "0.6.1" ? feedbackRecords.reversed().compactMap { record in
-                guard let metadata = try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)), ["0.6.0","0.6.1"].contains(record.entry.engine) else {return nil}
-                return ["verdict":record.verdict.rawValue,"reasons":record.reasons,"metadata":metadata]
+            let training: [[String:Any]] = (state.learningEnabled ?? true) && ["0.6.1","0.6.2"].contains(v) ? feedbackRecords.reversed().compactMap { record in
+                guard let metadata = try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)), ["0.6.0","0.6.1","0.6.2"].contains(record.entry.engine) else {return nil}
+                var row:[String:Any] = ["reasons":record.reasons,"metadata":metadata]
+                if v == "0.6.1" {
+                    guard let verdict=record.verdict,record.score == nil else{return nil}
+                    row["verdict"]=verdict.rawValue
+                } else {
+                    if let verdict=record.verdict {row["verdict"]=verdict.rawValue}
+                    if let score=record.score {row["score"]=score}
+                }
+                return row
             } : []
             let trainingData = try JSONSerialization.data(withJSONObject:training)
             let payload = String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self)
@@ -111,9 +115,10 @@ struct StoredState: Codable {
             guard let rows = try JSONSerialization.jsonObject(with: Data(response.utf8)) as? [[String: Any]], rows.count == 3 else {
                 throw EngineFailure(message: "Lote de legendas inválido.")
             }
+            let batchID=UUID()
             let entries = try rows.enumerated().map { i, row -> CaptionEntry in
                 guard let text = row["texto"] as? String else { throw EngineFailure(message: "Legenda inválida.") }
-                return CaptionEntry(engine:v,text:text,raw:String(decoding:try JSONSerialization.data(withJSONObject:row),as:UTF8.self),input:inputJSON,option:i+1)
+                return CaptionEntry(engine:v,text:text,raw:String(decoding:try JSONSerialization.data(withJSONObject:row),as:UTF8.self),input:inputJSON,option:i+1,batchID:batchID)
             }
             var next = state
             next.variation[v] = Array((h + entries.map(\.raw)).suffix(256))
@@ -163,14 +168,17 @@ struct StoredState: Codable {
     func feedback(_ id: UUID) -> FeedbackRecord? { state.evaluations?.first{$0.id==id} }
     func rate(_ entry: CaptionEntry, verdict: Verdict) {
         var record=feedback(entry.id) ?? FeedbackRecord(entry:entry,verdict:verdict)
-        if record.verdict != verdict {record.reasons=[]}
-        record.verdict=verdict;record.date=Date();saveFeedback(record)
+        record.verdict=verdict;record.score=nil;record.date=Date();if !saveFeedback(record){error="Não foi possível salvar a avaliação."}
     }
-    func saveFeedback(_ record: FeedbackRecord) {
+    @discardableResult func saveFeedback(_ record: FeedbackRecord) -> Bool {
         var next=state
         next.evaluations=(next.evaluations ?? []).filter{$0.id != record.id}+[record]
-        persist(next)
+        return persist(next,reportError:false)
     }
+    @discardableResult func saveContribution(_ record: CreativeContribution) -> Bool {
+        var next=state; next.contributions=(next.contributions ?? []).filter{$0.id != record.id}+[record];return persist(next,reportError:false)
+    }
+    func deleteContribution(_ id:UUID){var next=state;next.contributions=(next.contributions ?? []).filter{$0.id != id};persist(next)}
     func clearFeedback() {var next=state;next.evaluations=[];persist(next)}
     func setLearning(_ value: Bool) {var next=state;next.learningEnabled=value;persist(next)}
     func clearVariation() { var next = state; next.variation = [:]; if persist(next) { invalidate() } }
@@ -203,7 +211,7 @@ struct GeneratorView: View {
     @State private var showProducts = false
     private var v: String { store.state.engine }
     private var legacy: Bool { v == "original" }
-    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1"].contains(v) }
+    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1","0.6.2"].contains(v) }
     var body: some View {
         ScrollViewReader { proxy in
         Form {
@@ -260,10 +268,10 @@ struct GeneratorView: View {
                 }
             }
             Section("Humor e extensão") {
-                if ["0.5.5","0.6.0","0.6.1"].contains(v) {
+                if ["0.5.5","0.6.0","0.6.1","0.6.2"].contains(v) {
                     VStack(alignment:.leading,spacing:8) {
                         HStack { Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit() }
-                        Slider(value:Binding(get:{Double(store.state.draft.style)},set:{store.state.draft.style=Int($0)}),in:1...5,step:1).accessibilityLabel("Estilo humorístico").accessibilityValue("\(store.state.draft.style) de 5")
+                        SteppedSlider(value:$store.state.draft.style,range:1...5,label:"Estilo humorístico")
                         HStack { Text("Pseudológica");Spacer();Text("Devaneio") }.font(.caption).foregroundStyle(.secondary)
                         Text(["Predominantemente pseudológica","Pseudológica com devaneios","Equilíbrio entre estilos","Devaneio com pseudológica","Predominantemente devaneio"][max(0,min(4,store.state.draft.style-1))]).font(.footnote).foregroundStyle(.secondary)
                     }
@@ -273,7 +281,7 @@ struct GeneratorView: View {
                 } else {
                     VStack(alignment:.leading) {
                         HStack { Text(legacy ? "Coesão" : "Intensidade");Spacer();Text("\(store.state.draft.intensity)/5").monospacedDigit().foregroundStyle(.secondary) }
-                        Slider(value:Binding(get:{Double(store.state.draft.intensity)},set:{store.state.draft.intensity=Int($0)}),in:1...5,step:1)
+                        SteppedSlider(value:$store.state.draft.intensity,range:1...5,label:legacy ? "Coesão" : "Intensidade")
                     }
                 }
                 GlassSegments(title:"Extensão",selection:$store.state.draft.length,options:[("Curta","curta"),("Média","media"),("Longa","longa")]).listRowSeparator(.hidden)
@@ -292,7 +300,7 @@ struct GeneratorView: View {
                 ForEach(store.results) { entry in Section { CaptionRow(entry:entry) } }
             }
         }
-        .listSectionSpacing(16)
+        .listSectionSpacing(10)
         .safeAreaInset(edge:.bottom,spacing:0){
             if !focused {
                 VStack(spacing:8) {
@@ -308,7 +316,7 @@ struct GeneratorView: View {
                         focused=false
                         Task{await store.generate()}
                     }
-                }.padding(.horizontal,20).padding(.vertical,8)
+                }.padding(.horizontal,20).padding(.vertical,4)
             }
         }
         .onChange(of:store.results.map(\.id)){_,ids in
@@ -364,59 +372,10 @@ struct CaptionRow: View {
                 Button {evaluation=true} label:{Image(systemName:"square.and.pencil").frame(minWidth:44,minHeight:44).contentShape(Rectangle())}.accessibilityLabel("Avaliar legenda")
             }.buttonStyle(.borderless)
             QuickRating(entry:entry)
-            if let rating=store.feedback(entry.id) {
-                Button(rating.verdict == .good ? "Adicionar observação" : "Informar motivo",systemImage:"slider.horizontal.3"){evaluation=true}
-                    .font(.footnote).buttonStyle(.borderless)
-            }
-        }.padding(.vertical,9).sheet(isPresented:$evaluation){NavigationStack{EvaluationView(entry:entry)}}
+            Button("Avaliar de 0 a 10",systemImage:"slider.horizontal.3"){evaluation=true}
+                .font(.footnote).buttonStyle(.borderless)
+        }.padding(.vertical,4).sheet(isPresented:$evaluation){NavigationStack{EvaluationView(entry:entry)}}
     }
-}
-struct ArchiveView: View {
-    @EnvironmentObject var store: Store
-    let favorites: Bool
-    @State private var search=""
-    var visible: [CaptionEntry] { store.state.history.filter{(!favorites || $0.favorite) && (search.isEmpty || $0.text.localizedCaseInsensitiveContains(search))} }
-    var body: some View {
-        List {
-            if visible.isEmpty { ContentUnavailableView(favorites ? "Sem favoritos" : "Sem legendas",systemImage:favorites ? "heart" : "clock",description:Text("As legendas que você gerar aparecerão aqui.")) }
-            ForEach(visible) { entry in Section { CaptionRow(entry:entry) } header: {Text(entry.date.formatted(date:.abbreviated,time:.shortened))} }
-                .onDelete { offsets in store.delete(Set(offsets.map { visible[$0].id })) }
-        }.navigationTitle(favorites ? "Favoritos" : "Histórico").searchable(text:$search,prompt:"Buscar legendas")
-    }
-}
-struct EvaluationView: View {
-    @EnvironmentObject var store: Store
-    @Environment(\.dismiss) var dismiss
-    let entry: CaptionEntry
-    @State private var verdict: Verdict = .fair
-    @State private var reasons: Set<String> = []
-    @State private var correction = ""
-    @State private var note = ""
-    @State private var loaded = false
-    var body: some View {
-        Form {
-            Section("Avaliação") {
-                GlassSegments(title:"Qualidade",selection:$verdict,options:Verdict.allCases.map{($0.rawValue,$0)}).listRowSeparator(.hidden)
-            }
-            Section("Motivos opcionais") {
-                ForEach(FeedbackReasons.all,id:\.self){reason in
-                    Button {if reasons.contains(reason){reasons.remove(reason)}else{reasons.insert(reason)}} label:{
-                        HStack{Text(reason).foregroundStyle(.primary);Spacer();if reasons.contains(reason){Image(systemName:"checkmark").foregroundStyle(accent)}}
-                    }.buttonStyle(.plain)
-                }
-            }
-            Section("Original"){Text(entry.text).foregroundStyle(.secondary).textSelection(.enabled)}
-            Section("Correção opcional"){TextField("Como você escreveria?",text:$correction,axis:.vertical).lineLimit(3...10)}
-            Section("Observação opcional"){TextField("O que deve melhorar?",text:$note,axis:.vertical).lineLimit(2...8)}
-        }.navigationTitle("Avaliar legenda").navigationBarTitleDisplayMode(.inline)
-         .toolbar {ToolbarItem(placement:.confirmationAction){Button("Salvar"){save();dismiss()}};ToolbarItem(placement:.cancellationAction){Button("Fechar"){dismiss()}}}
-         .onAppear{guard !loaded else{return};if let r=store.feedback(entry.id){verdict=r.verdict;reasons=Set(r.reasons);correction=r.correction;note=r.note};loaded=true}
-         .onChange(of:verdict){_,_ in if loaded{save()}}
-         .onChange(of:reasons){_,_ in if loaded{save()}}
-         .onChange(of:correction){_,_ in if loaded{save()}}
-         .onChange(of:note){_,_ in if loaded{save()}}
-    }
-    private func save(){store.saveFeedback(FeedbackRecord(entry:entry,verdict:verdict,reasons:reasons.sorted(),correction:correction,note:note))}
 }
 struct CatalogView: View {
     @EnvironmentObject var store:Store
@@ -489,7 +448,7 @@ struct AssociationsView: View {
                 Button("Importar e mesclar",systemImage:"square.and.arrow.down"){importing=true}
                 if !message.isEmpty {Text(message).font(.footnote).foregroundStyle(.secondary)}
             }
-            Section {Text("As relações alimentam os motores 0.5.5, 0.6.0 e 0.6.1. Notas de significado e preferência são guardadas para revisão humana.").font(.footnote).foregroundStyle(.secondary)}
+            Section {Text("As relações alimentam os motores 0.5.5 e 0.6.x. Notas de significado e preferência são guardadas para revisão humana.").font(.footnote).foregroundStyle(.secondary)}
         }.navigationTitle("Associações")
         .sheet(item:$editing){a in NavigationStack{AssociationEditor(original:a)}}
         .sheet(isPresented:$importing){NavigationStack{AssociationImportView()}}
@@ -611,25 +570,31 @@ struct SettingsView: View {
     var body:some View {
         Form {
             Section("Geração") {
-                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.1" ? " · Adaptativo" : v=="0.6.0" ? " · Experimental" : "")).tag(v)}}
-                Text("Selecione 0.6.1 para usar aprendizado local. A escolha anterior é preservada na atualização.").font(.footnote).foregroundStyle(.secondary)
+                Picker("Motor",selection:$store.state.engine){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.2" ? " · Notas 0–10" : v=="0.6.1" ? " · Adaptativo" : v=="0.6.0" ? " · Experimental" : "")).tag(v)}}
+                Text("0.6.2 usa notas e avaliações anteriores para escolher melhores opções. 0.6.1 usa apenas avaliações categóricas. As versões antigas continuam disponíveis; sua escolha não muda ao atualizar.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Avaliação e aprendizado") {
                 NavigationLink {FeedbackCenter()} label:{Label("Minhas avaliações",systemImage:"hand.thumbsup")}
-                NavigationLink {SemanticLabView()} label:{Label("Laboratório semântico",systemImage:"point.3.connected.trianglepath.dotted")}
+                NavigationLink {ContributionCenter()} label:{Label("Sugestões criativas",systemImage:"lightbulb")}
             }
-            Section("Personalização") {
+            Section("Repertório criativo") {
                 NavigationLink {CatalogView()} label:{Label("Catálogo de produtos e formatos",systemImage:"list.bullet.rectangle")}
                 NavigationLink {AssociationsView()} label:{Label("Minhas associações",systemImage:"point.3.connected.trianglepath.dotted")}
                 NavigationLink {GlossaryView()} label:{Label("Glossário",systemImage:"book")}
+                Text("Catálogo: seus produtos e formatos. Associações: ligações que os motores compatíveis podem usar no humor. Glossário: como os mecanismos funcionam.").font(.footnote).foregroundStyle(.secondary)
             }
-            Section("Armazenamento"){
+            Section("Dados neste aparelho"){
                 LabeledContent("Legendas",value:String(store.state.history.count))
                 LabeledContent("Favoritos",value:String(store.state.history.filter(\.favorite).count))
-                Button("Limpar histórico de variação",role:.destructive){confirm=true}
+                Button("Limpar memória de repetição",role:.destructive){confirm=true}
+                Text("Reinicia apenas a memória usada para evitar repetições. Mantém legendas, favoritos, avaliações e catálogos.").font(.footnote).foregroundStyle(.secondary)
+            }
+            Section("Experimental"){
+                NavigationLink {SemanticLabView()} label:{Label("Laboratório semântico",systemImage:"point.3.connected.trianglepath.dotted")}
+                Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.1")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.2")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }

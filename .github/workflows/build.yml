@@ -32,6 +32,7 @@ jobs:
           node Engines/0.6.0/teste-expansao.mjs
           node Engines/0.6.0/teste-lexical.mjs
           node Tests/feedback.mjs
+          node Tests/feedback-numeric.mjs
       - name: Test all engines on Apple JavaScriptCore
         run: |
           set -euo pipefail
@@ -41,6 +42,10 @@ jobs:
         run: |
           xcrun swiftc Sources/EditorDrafts.swift Tests/EditorDraftCheck.swift -o /tmp/qs-editcheck
           /tmp/qs-editcheck
+      - name: Test review migration and export
+        run: |
+          xcrun swiftc Sources/ReviewModels.swift Tests/ReviewCheck.swift -o /tmp/qs-reviewcheck
+          /tmp/qs-reviewcheck
       - name: Compile native SwiftUI app
         shell: bash
         run: |

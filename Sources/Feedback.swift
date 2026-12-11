@@ -3,35 +3,6 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-enum Verdict: String, Codable, CaseIterable, Identifiable {
-    case good = "Boa", fair = "Razoável", bad = "Ruim"
-    var id: String { rawValue }
-    var icon: String { switch self {case .good:return "hand.thumbsup";case .fair:return "minus.circle";case .bad:return "hand.thumbsdown"} }
-}
-struct FeedbackRecord: Codable, Identifiable, Equatable {
-    var id: UUID { entry.id }
-    var entry: CaptionEntry
-    var verdict: Verdict
-    var reasons: [String] = []
-    var correction = ""
-    var note = ""
-    var date = Date()
-}
-enum FeedbackReasons {
-    static let all = ["Repetitivo","Sem graça","Artificial","Genérico","Associação ruim","Termo mal integrado","Excessivamente longo","Informação incorreta"]
-}
-enum FeedbackExport {
-    static func data(_ records:[FeedbackRecord]) throws -> Data {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted,.sortedKeys,.withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        // Input and engine metadata are structured JSON in the export, not escaped strings.
-        let items: [[String:Any]] = try records.map { r in
-            ["id":r.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:r.entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:r.date),"motor":r.entry.engine,"opcao":r.entry.option,"entrada":try JSONSerialization.jsonObject(with:Data(r.entry.input.utf8)),"metadados":try JSONSerialization.jsonObject(with:Data(r.entry.raw.utf8)),"original":r.entry.text,"avaliacao":r.verdict.rawValue,"motivos":r.reasons,"corrigido":r.correction,"observacao":r.note]
-        }
-        return try JSONSerialization.data(withJSONObject:["schema":"quase-sentido.avaliacoes.v2","registros":items],options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])
-    }
-}
 struct FeedbackDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
     var data: Data
@@ -47,6 +18,9 @@ struct QuickRating: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:4)) : AnyLayout(HStackLayout(spacing:4))
+        if let record=store.feedback(entry.id),let score=record.score {
+            HStack {Label("Nota",systemImage:"checkmark.circle").font(.caption);Spacer();Text("\(score)/10").font(.subheadline.weight(.semibold).monospacedDigit())}.foregroundStyle(.secondary)
+        } else {
         layout {
             ForEach(Verdict.allCases) { v in
                 let selected = store.feedback(entry.id)?.verdict == v
@@ -56,13 +30,14 @@ struct QuickRating: View {
                     VStack(spacing:4) {
                         Image(systemName:v.icon + (selected && v != .fair ? ".fill" : "")).font(.body.weight(.medium))
                         Text(v.rawValue).font(.caption2.weight(.medium))
-                    }.frame(maxWidth:.infinity,minHeight:44).padding(.vertical,4)
+                    }.frame(maxWidth:.infinity,minHeight:44)
                         .foregroundStyle(selected ? Color.primary : Color.secondary)
                         .contentShape(Capsule())
                         .modifier(GlassSelection(selected:selected))
                 }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
             }
-        }.padding(4).background(Color(uiColor:.tertiarySystemFill),in:RoundedRectangle(cornerRadius:28,style:.continuous))
+        }.padding(2).background(Color(uiColor:.tertiarySystemFill),in:RoundedRectangle(cornerRadius:26,style:.continuous))
+        }
     }
 }
 struct FeedbackCenter: View {
@@ -74,24 +49,25 @@ struct FeedbackCenter: View {
     var body: some View {
         Form {
             Section("Avaliações salvas") {
+                LabeledContent("Com nota 0–10",value:String(store.feedbackRecords.filter{$0.score != nil}.count))
                 ForEach(Verdict.allCases) { v in
-                    LabeledContent(v.rawValue,value:String(store.feedbackRecords.filter{$0.verdict==v}.count))
+                    LabeledContent(v.rawValue,value:String(store.feedbackRecords.filter{$0.verdict==v && $0.score==nil}.count))
                 }
                 Button("Exportar todas em JSON",systemImage:"square.and.arrow.up") {
-                    do {document=FeedbackDocument(data:try FeedbackExport.data(store.feedbackRecords));exporting=true}
+                    do {document=FeedbackDocument(data:try FeedbackExport.data(store.feedbackRecords,contributions:store.state.contributions ?? []));exporting=true}
                     catch {message=error.localizedDescription}
-                }.disabled(store.feedbackRecords.isEmpty)
+                }.disabled(store.feedbackRecords.isEmpty && (store.state.contributions ?? []).isEmpty)
                 Text("O arquivo inclui entradas, legendas, notas e dados dos motores. Revise antes de compartilhar. Nada é enviado automaticamente.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Aprendizado local") {
                 Toggle("Usar minhas avaliações",isOn:Binding(get:{store.state.learningEnabled ?? true},set:{store.setLearning($0)}))
-                Text("O motor adaptativo dá preferência a raciocínios aprovados e reduz os rejeitados. Não usa notas negativas por erro factual como preferência de humor.").font(.footnote).foregroundStyle(.secondary)
+                Text("O motor 0.6.2 usa a nota para ajustar o peso de ideias: quanto mais alta ou baixa, maior a influência. O 0.6.1 usa avaliações por categoria. Não é treinamento de uma IA; erros factuais não contam como preferência humorística.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Registros") {
                 ForEach(store.feedbackRecords) { r in
                     NavigationLink { EvaluationView(entry:r.entry) } label: {
                         VStack(alignment:.leading,spacing:5) {
-                            Text(r.verdict.rawValue+" · "+r.entry.engine).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(r.ratingLabel+" · "+r.entry.engine).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             Text(r.entry.text).lineLimit(3)
                         }
                     }
