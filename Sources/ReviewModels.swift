@@ -139,6 +139,21 @@ struct HistoryGroup: Identifiable {
         return result
     }
 }
+// Date sections group real sessions without changing their identities or entries.
+struct HistoryDay:Identifiable{
+    let id:Date
+    var groups:[HistoryGroup]
+    static func make(_ groups:[HistoryGroup],calendar:Calendar = .current)->[HistoryDay]{
+        var days:[HistoryDay]=[],indices:[Date:Int]=[:]
+        for group in groups{
+            guard let entry=group.entries.first else{continue}
+            let day=calendar.startOfDay(for:entry.date)
+            if let index=indices[day]{days[index].groups.append(group)}
+            else{indices[day]=days.count;days.append(HistoryDay(id:day,groups:[group]))}
+        }
+        return days
+    }
+}
 extension CaptionEntry {
     var inputObject:[String:Any]{
         (try? JSONSerialization.jsonObject(with:Data(input.utf8))) as? [String:Any] ?? [:]

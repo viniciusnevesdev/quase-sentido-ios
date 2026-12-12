@@ -257,6 +257,8 @@ import Foundation
             #if QS_AUDIT
             if ProcessInfo.processInfo.arguments.contains("--qs-visual-evaluation") || ProcessInfo.processInfo.arguments.contains("--qs-visual-evaluation-rated"){
                 NavigationStack{EvaluationView(entry:CaptionEntry(engine:"0.6.3",text:"Uma legenda de demonstração.",raw:"{}",input:"{}",option:1))}
+            }else if ProcessInfo.processInfo.arguments.contains("--qs-visual-history"){
+                NavigationStack{ArchiveView(favorites:false)}
             }else{RootView()}
             #else
             RootView()
@@ -273,6 +275,16 @@ import Foundation
                     fixture.draft.selected=["Gel A"]
                     fixture.draft.color="Nude"
                     fixture.draft.context="Naturalidade"
+                    store.state=fixture
+                }else if ProcessInfo.processInfo.arguments.contains("--qs-visual-history"){
+                    var fixture=StoredState()
+                    for index in 0..<6{
+                        let batch=UUID()
+                        let date=Date().addingTimeInterval(-Double(index)*3600-Double(index/3)*86400)
+                        for option in 1...3{
+                            fixture.history.append(CaptionEntry(date:date,engine:"0.6.3",text:"Uma legenda de demonstração para a sessão \(index+1). O formato amendoado existe por não ser quadrado.",raw:"{}",input:#"{"modo":"profissional","procedimento":"Alongamento","formato":"amendoado"}"#,option:option,favorite:option==1 && index==0,batchID:batch))
+                        }
+                    }
                     store.state=fixture
                 }
                 #endif
@@ -738,7 +750,7 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.4")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.5")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink { PerformanceView() } label:{Label { Text("Diagnóstico de desempenho").foregroundStyle(.primary) } icon: { Image(systemName:"gauge.with.dots.needle.33percent").foregroundStyle(Color(uiColor:.systemTeal)) }}

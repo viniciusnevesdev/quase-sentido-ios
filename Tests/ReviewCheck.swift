@@ -14,6 +14,12 @@ import Foundation
     var second=entry;second.id=UUID();second.option=2
     let groups=HistoryGroup.make([entry,second,old.entry])
     precondition(groups.count==2 && groups[0].entries.count==2)
+    var earlier=entry;earlier.id=UUID();earlier.batchID=nil
+    earlier.date=entry.date.addingTimeInterval(-172800)
+    let days=HistoryDay.make(HistoryGroup.make([entry,second,old.entry,earlier]))
+    precondition(days.count==2 && days[0].groups.count==2 && days[1].groups.count==1)
+    precondition(days.flatMap{$0.groups}.flatMap{$0.entries}.map(\.id)==[entry.id,second.id,old.entry.id,earlier.id])
+
     precondition(entry.inputTags.contains("amendoado") && entry.inputTags.contains("ferro baixo") && entry.baseText=="Contexto")
     let contribution=CreativeContribution(kind:.link,origin:"amendoado",destination:"geometria",entry:entry)
     let data=try FeedbackExport.data([old,rated],contributions:[contribution])

@@ -39,36 +39,49 @@ struct ArchiveView: View {
     var body:some View{
         let filtered=visible
         let groups=HistoryGroup.make(filtered)
+        let days=HistoryDay.make(Array(groups.prefix(limit)))
         List{
             if filtered.isEmpty{
                 if !search.isEmpty{ContentUnavailableView.search(text:search)}
                 else{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}
             }
-            ForEach(Array(groups.prefix(limit))){group in
-                if let first=group.entries.first{
-                    Section {
-                        VStack(alignment:.leading,spacing:8) {
-                            HistoryTags(entry:first)
-                            if group.entries.count>1{
-                                Button {
-                                    if expanded.contains(group.id){expanded.remove(group.id)}else{expanded.insert(group.id)}
-                                }label:{
-                                    HStack {
-                                        Text("\(group.entries.count) opções").font(.subheadline.weight(.medium))
-                                        Spacer()
-                                        Image(systemName:expanded.contains(group.id) ? "chevron.up":"chevron.down").font(.caption)
-                                    }.frame(minHeight:44)
-                                }.buttonStyle(.borderless)
-                            }
-                        }.padding(.vertical,2)
-                        if group.entries.count==1 || expanded.contains(group.id){
-                            ForEach(group.entries.sorted{$0.option<$1.option}){e in
-                                CaptionRow(entry:e)
-                                    .swipeActions{Button(role:.destructive){toDelete=e}label:{Label("Excluir",systemImage:"trash")}}
+            ForEach(days){day in
+                Section{
+                    ForEach(day.groups){group in
+                        if let first=group.entries.first{
+                            DisclosureGroup(isExpanded:Binding(get:{expanded.contains(group.id)},set:{open in
+                                if open{expanded.insert(group.id)}else{expanded.remove(group.id)}
+                            })){
+                                HistoryTags(entry:first)
+                                ForEach(group.entries.sorted{$0.option<$1.option}){e in
+                                    CaptionRow(entry:e)
+                                        .swipeActions{Button(role:.destructive){toDelete=e}label:{Label("Excluir",systemImage:"trash")}}
+                                        .contextMenu{
+                                            Button("Excluir legenda",systemImage:"trash",role:.destructive){toDelete=e}
+                                        }
+                                }
+                            }label:{
+                                VStack(alignment:.leading,spacing:3){
+                                    HStack(spacing:6){
+                                        Text(first.date.formatted(date:.omitted,time:.shortened))
+                                        Text("·")
+                                        Text(group.entries.count==1 ? "1 legenda":"\(group.entries.count) opções")
+                                        Spacer(minLength:4)
+                                        if group.entries.contains(where:{$0.favorite}){
+                                            Image(systemName:"heart.fill").foregroundStyle(.pink)
+                                                .accessibilityLabel("Contém favorito")
+                                        }
+                                    }.font(.caption).foregroundStyle(.secondary)
+                                    Text(first.text).font(.subheadline).foregroundStyle(.primary).lineLimit(2)
+                                    let summary=first.inputTags.filter{!$0.hasPrefix("Motor ")}.prefix(3).joined(separator:" · ")
+                                    if !summary.isEmpty{
+                                        Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                }.padding(.vertical,2)
                             }
                         }
-                    }header:{Text(first.date.formatted(date:.abbreviated,time:.shortened))}
-                }
+                    }
+                }header:{Text(day.id.formatted(date:.abbreviated,time:.omitted))}
             }
             if groups.count>limit{Button("Mostrar mais sessões"){limit+=50}}
         }.listStyle(.insetGrouped)
