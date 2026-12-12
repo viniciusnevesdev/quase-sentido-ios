@@ -46,14 +46,9 @@ struct InlineShapePicker:View{
         let others=Array(shapes.dropFirst(2))
         let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:4)):AnyLayout(HStackLayout(spacing:8))
         VStack(alignment:.leading,spacing:4){
-            HStack{
-                Text("Formato").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                Spacer()
-                if !selection.isEmpty{
-                    Button("Limpar"){selection=""}.font(.caption)
-                        .buttonStyle(.borderless).accessibilityLabel("Limpar formato selecionado")
-                }
-            }
+            Text("Formato").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center).frame(maxWidth:.infinity)
+                .accessibilityAddTraits(.isHeader)
             layout{
                 if !preferred.isEmpty{
                     GlassSegments(title:"Formatos rápidos",selection:$selection,options:preferred.map{($0.capitalized,$0)},showsTitle:false)
@@ -77,6 +72,11 @@ struct InlineShapePicker:View{
                     .accessibilityLabel("Outros formatos")
                     .accessibilityValue(others.contains(selection) ? selection.capitalized:"Nenhum dos outros formatos selecionado")
                 }
+            }
+            if !selection.isEmpty{
+                Button("Limpar formato"){selection=""}.font(.caption)
+                    .buttonStyle(.borderless).frame(maxWidth:.infinity)
+                    .accessibilityLabel("Limpar formato selecionado")
             }
             if shapes.isEmpty{Text("Cadastre formatos em Editar catálogo.").font(.footnote).foregroundStyle(.secondary)}
         }

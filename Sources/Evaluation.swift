@@ -17,15 +17,11 @@ struct EvaluationView:View{
     private var draftID:String{"evaluation."+entry.id.uuidString}
     var body:some View{
         Form{
-            Section("Qualidade"){
-                VStack(alignment:.leading,spacing:4){
-                    HStack{
-                        Text(rating.label).font(.headline)
-                        Spacer(minLength:8)
-                        if case .quality(let q)=rating{
-                            Text("\(q.rawValue)/5").monospacedDigit().foregroundStyle(.secondary)
-                        }
-                    }
+            Section{
+                VStack(spacing:4){
+                    Text("Qualidade").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).frame(maxWidth:.infinity)
+                        .accessibilityAddTraits(.isHeader)
                     SteppedSlider(value:Binding(get:{rating.sliderPosition},set:{next in
                         if let q=QualityRating(rawValue:next){rating = .quality(q)}
                     }),range:1...5,label:"Qualidade da legenda")
@@ -34,12 +30,13 @@ struct EvaluationView:View{
                         Spacer(minLength:8)
                         Text("Muito bom")
                     }.font(.caption).foregroundStyle(.secondary)
+                    Text(rating.label).font(.headline).multilineTextAlignment(.center).frame(maxWidth:.infinity)
                     if rating == .none || rating.isLegacy{
                         // The preview thumb starts at 3; merely displaying it is not a vote.
-                        Button("Marcar 3 · Indiferente"){rating = .quality(.neutral)}
+                        Button("Marcar como indiferente"){rating = .quality(.neutral)}
                             .font(.subheadline)
                         if rating.isLegacy{
-                            Text("Nota anterior preservada até escolher uma nova.").font(.caption).foregroundStyle(.secondary)
+                            Text("Nota anterior preservada até escolher uma nova.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         }
                     }
                     if rating != .none{

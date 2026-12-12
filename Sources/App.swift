@@ -315,9 +315,9 @@ struct GeneratorView: View {
     private var legacy:Bool{v=="original"}
     private var modern:Bool{["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v)}
 
-    private func field(_ title:String,_ path:WritableKeyPath<Draft,String>)->some View{
+    private func field(_ title:String,_ path:WritableKeyPath<Draft,String>,example:String="Opcional")->some View{
         LabeledContent(title){
-            TextField("Opcional",text:store.draftBinding(path))
+            TextField(example,text:store.draftBinding(path))
                 .multilineTextAlignment(.trailing)
                 .accessibilityLabel(title)
                 .focused($focused)
@@ -325,7 +325,7 @@ struct GeneratorView: View {
     }
     var body:some View{
         Form{
-            Section("Tipo de legenda"){
+            Section{
                 if legacy{
                     TextField("Tema",text:store.draftBinding(\.context),axis:.vertical).lineLimit(2...5).focused($focused)
                     Picker("Estilo",selection:store.draftBinding(\.legacyStyle)){
@@ -333,22 +333,24 @@ struct GeneratorView: View {
                     }
                     Toggle("Emojis",isOn:store.draftBinding(\.emoji))
                 }else{
-                    GlassSegments(title:"Tipo de texto",selection:store.draftBinding(\.mode),options:[("Unhas","profissional"),("Pessoal","pessoal"),("Mensagem","mensagem")],showsTitle:false)
+                    GlassSegments(title:"Tipo de legenda",selection:store.draftBinding(\.mode),options:[("Unhas","profissional"),("Pessoal","pessoal"),("Mensagem","mensagem")])
                 }
-            }
+            }header:{if legacy{Text("Tipo de legenda")}}
             if !legacy && store.state.draft.mode=="profissional"{
-                Section("Trabalho"){
+                Section{
                     field("Procedimento",\.procedure)
                     InlineShapePicker(shapes:store.state.shapes,selection:store.draftBinding(\.shape))
-                    field("Cor",\.color)
-                    field("Efeito",\.effect)
-                    field("Acabamento",\.finish)
+                    field("Cor",\.color,example:"Ex.: nude, vinho")
+                    field("Efeito",\.effect,example:"Ex.: cromado, glitter")
+                    field("Acabamento",\.finish,example:"Ex.: fosco, brilhante")
+                }header:{Text("Trabalho")}footer:{
+                    Text("Cor é a tonalidade; efeito é o detalhe visual; acabamento é o aspecto da superfície. Campos opcionais: informe apenas o que deseja mencionar na legenda.")
                 }
                 InlineProducts(products:store.state.products,selection:store.draftBinding(\.selected),onEdit:{focused=false;showCatalog=true})
             }
             if !legacy{
-                Section("Contexto"){
-                    GlassSegments(title:"Entrada",selection:store.draftBinding(\.contextType),options:[("Palavras / frases","palavras"),("Texto-base","textoBase")],showsTitle:false)
+                Section{
+                    GlassSegments(title:"Contexto",selection:store.draftBinding(\.contextType),options:[("Palavras / frases","palavras"),("Texto-base","textoBase")])
                     TextField(store.state.draft.contextType=="palavras" ? "Uma palavra ou frase por linha":"Escreva seu texto-base",text:store.draftBinding(\.context),axis:.vertical).lineLimit(3...8).focused($focused)
                 }
                 Section{
@@ -360,19 +362,26 @@ struct GeneratorView: View {
             }
             Section("Humor e extensão"){
                 if ["0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v){
-                    VStack(alignment:.leading,spacing:4){
-                        HStack{Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit()}
+                    VStack(spacing:4){
+                        Text("Estilo humorístico").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).frame(maxWidth:.infinity)
+                            .accessibilityAddTraits(.isHeader)
                         SteppedSlider(value:store.draftBinding(\.style),range:1...5,label:"Estilo humorístico")
                         HStack{Text("Pseudológica");Spacer();Text("Devaneio")}.font(.caption).foregroundStyle(.secondary)
-                        Text(["Predominantemente pseudológica","Pseudológica com devaneios","Equilíbrio entre estilos","Devaneio com pseudológica","Predominantemente devaneio"][max(0,min(4,store.state.draft.style-1))]).font(.footnote).foregroundStyle(.secondary)
+                        Text(["Predominantemente pseudológica","Pseudológica com devaneios","Equilíbrio entre estilos","Devaneio com pseudológica","Predominantemente devaneio"][max(0,min(4,store.state.draft.style-1))])
+                            .font(.subheadline).multilineTextAlignment(.center).frame(maxWidth:.infinity)
                     }.padding(.vertical,4)
                 }
                 if modern{
-                    GlassSegments(title:"Nexo",selection:store.draftBinding(\.nexus),options:[("Com nexo","com_nexo"),("Médio","medio"),("Quase sem","quase_sem_nexo")])
+                    GlassSegments(title:"Nexo",selection:store.draftBinding(\.nexus),options:[("Coerente","com_nexo"),("Pouco nexo","medio"),("ZERO nexo","quase_sem_nexo")])
                 }else{
-                    VStack(alignment:.leading){
-                        HStack{Text(legacy ? "Coesão":"Intensidade");Spacer();Text("\(store.state.draft.intensity)/5").monospacedDigit().foregroundStyle(.secondary)}
+                    VStack(spacing:4){
+                        Text(legacy ? "Coesão":"Intensidade").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center).frame(maxWidth:.infinity)
+                            .accessibilityAddTraits(.isHeader)
                         SteppedSlider(value:store.draftBinding(\.intensity),range:1...5,label:legacy ? "Coesão":"Intensidade")
+                        Text(["Muito baixa","Baixa","Moderada","Alta","Muito alta"][max(0,min(4,store.state.draft.intensity-1))])
+                            .font(.subheadline).multilineTextAlignment(.center).frame(maxWidth:.infinity)
                     }
                 }
                 GlassSegments(title:"Extensão",selection:store.draftBinding(\.length),options:[("Curta","curta"),("Média","media"),("Longa","longa")])
@@ -750,7 +759,7 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.5")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.6")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink { PerformanceView() } label:{Label { Text("Diagnóstico de desempenho").foregroundStyle(.primary) } icon: { Image(systemName:"gauge.with.dots.needle.33percent").foregroundStyle(Color(uiColor:.systemTeal)) }}

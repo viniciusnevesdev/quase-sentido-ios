@@ -60,6 +60,7 @@ struct GlassSegments<Value:Hashable>:View{
         VStack(alignment:.leading,spacing:4){
             if showsTitle{
                 Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).frame(maxWidth:.infinity)
                     .accessibilityAddTraits(.isHeader)
             }
             if typeSize.isAccessibilitySize{

@@ -167,7 +167,7 @@ extension CaptionEntry {
         add(["profissional":"Unhas","pessoal":"Pessoal","mensagem":"Mensagem"][text("modo")] ?? "")
         for k in ["procedimento","formato","cor","efeito","acabamento"]{add(text(k))}
         fields("produtos")
-        add(["com_nexo":"Com nexo","medio":"Nexo médio","quase_sem_nexo":"Quase sem nexo"][text("nexo")] ?? "")
+        add(["com_nexo":"Coerente","medio":"Pouco nexo","quase_sem_nexo":"ZERO nexo"][text("nexo")] ?? "")
         add(["curta":"Curta","media":"Média","longa":"Longa","short":"Curta","medium":"Média","long":"Longa"][text("extensao").isEmpty ? text("length") : text("extensao")] ?? "")
         if let style=d["estilo"] as? Int {add("Estilo \(style)/5")}
         if let level=d["intensidade"] as? Int,d["estilo"]==nil{add("Intensidade \(level)/5")}
