@@ -3,7 +3,6 @@ import UIKit
 import UniformTypeIdentifiers
 import Foundation
 
-private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
 @MainActor final class Store: ObservableObject {
     @Published var state = StoredState()
     @Published var results: [CaptionEntry] = []
@@ -254,7 +253,7 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
 @main struct QuaseSentidoApp: App {
     @StateObject private var store = Store()
     var body: some Scene { WindowGroup {
-        RootView().environmentObject(store).tint(accent)
+        RootView().environmentObject(store)
             .task {
                 #if QS_AUDIT
                 if ProcessInfo.processInfo.arguments.contains("--qs-audit"){await AppAudit.run(ui:store)}
@@ -469,6 +468,7 @@ struct CaptionRow:View{
                     store.copy(entry.text);copied=true
                 }label:{
                     Label(copied ? "Copiado":"Copiar",systemImage:copied ? "checkmark":"doc.on.doc")
+                        .foregroundStyle(copied ? Color(uiColor:.systemGreen) : Color.accentColor)
                         .frame(minHeight:44)
                 }.sensoryFeedback(.success,trigger:copied)
                 if !typeSize.isAccessibilitySize{Spacer(minLength:0)}
@@ -478,13 +478,14 @@ struct CaptionRow:View{
                 }.accessibilityLabel("Compartilhar")
                 Button{store.toggle(entry.id)}label:{
                     Image(systemName:store.isFavorite(entry.id) ? "heart.fill":"heart")
+                        .foregroundStyle(store.isFavorite(entry.id) ? Color(uiColor:.systemPink) : Color.primary)
                         .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
                 }.accessibilityLabel(store.isFavorite(entry.id) ? "Remover favorito":"Favoritar")
             }.buttonStyle(.borderless)
             Divider()
             Button{evaluation=true}label:{
                 HStack{
-                    Label("Avaliar",systemImage:"star")
+                    Label { Text("Avaliar").foregroundStyle(.primary) } icon: { Image(systemName:"star").foregroundStyle(Color(uiColor:.systemOrange)) }
                     Spacer()
                     Text(store.feedback(entry.id)?.ratingLabel ?? "Sem nota")
                         .font(.subheadline).foregroundStyle(.secondary)
@@ -696,13 +697,13 @@ struct SettingsView: View {
                 Picker("Motor",selection:store.engineBinding){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.3" ? " · Atual" : v=="0.5.5" ? " · Histórico" : "")).tag(v)}}
             }header:{Text("Geração")}footer:{Text("Motor atual: 0.6.3. Alternativa histórica: 0.5.5. Seu histórico é preservado ao trocar.")}
             Section("Avaliação e aprendizado") {
-                NavigationLink {FeedbackCenter()} label:{Label("Minhas avaliações",systemImage:"hand.thumbsup")}
-                NavigationLink {ContributionCenter()} label:{Label("Sugestões criativas",systemImage:"lightbulb")}
+                NavigationLink {FeedbackCenter()} label:{Label { Text("Minhas avaliações").foregroundStyle(.primary) } icon: { Image(systemName:"hand.thumbsup").foregroundStyle(Color(uiColor:.systemOrange)) }}
+                NavigationLink {ContributionCenter()} label:{Label { Text("Sugestões criativas").foregroundStyle(.primary) } icon: { Image(systemName:"lightbulb").foregroundStyle(Color(uiColor:.systemYellow)) }}
             }
             Section("Repertório criativo") {
-                NavigationLink {CatalogView()} label:{Label("Catálogo de produtos e formatos",systemImage:"list.bullet.rectangle")}
-                NavigationLink {AssociationsView()} label:{Label("Minhas associações",systemImage:"point.3.connected.trianglepath.dotted")}
-                NavigationLink {GlossaryView()} label:{Label("Glossário",systemImage:"book")}
+                NavigationLink {CatalogView()} label:{Label { Text("Catálogo de produtos e formatos").foregroundStyle(.primary) } icon: { Image(systemName:"list.bullet.rectangle").foregroundStyle(Color(uiColor:.systemTeal)) }}
+                NavigationLink {AssociationsView()} label:{Label { Text("Minhas associações").foregroundStyle(.primary) } icon: { Image(systemName:"point.3.connected.trianglepath.dotted").foregroundStyle(Color(uiColor:.systemIndigo)) }}
+                NavigationLink {GlossaryView()} label:{Label { Text("Glossário").foregroundStyle(.primary) } icon: { Image(systemName:"book").foregroundStyle(Color(uiColor:.systemBrown)) }}
             }
             Section("Dados neste aparelho"){
                 LabeledContent("Legendas",value:String(store.state.history.count))
@@ -725,14 +726,14 @@ struct SettingsView: View {
             Section("Experimental"){
                 Toggle("Priorizar associações por significado",isOn:Binding(get:{store.state.semanticRankingEnabled ?? false},set:{store.setSemanticRanking($0)}))
                 Text("Experimento opcional com o modelo local da Apple. Se o modelo não estiver disponível, o motor gera normalmente sem esse recurso. Não escreve textos nem altera os fatos.").font(.footnote).foregroundStyle(.secondary)
-                NavigationLink {SemanticLabView()} label:{Label("Laboratório semântico",systemImage:"point.3.connected.trianglepath.dotted")}
+                NavigationLink {SemanticLabView()} label:{Label { Text("Laboratório semântico").foregroundStyle(.primary) } icon: { Image(systemName:"point.3.connected.trianglepath.dotted").foregroundStyle(Color(uiColor:.systemIndigo)) }}
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.1")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.2")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
-                NavigationLink { PerformanceView() } label:{Label("Diagnóstico de desempenho",systemImage:"gauge.with.dots.needle.33percent")}
+                NavigationLink { PerformanceView() } label:{Label { Text("Diagnóstico de desempenho").foregroundStyle(.primary) } icon: { Image(systemName:"gauge.with.dots.needle.33percent").foregroundStyle(Color(uiColor:.systemTeal)) }}
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }
                 Text("Os dados ficam no aparelho. Remover o app pode apagá-los.").font(.footnote).foregroundStyle(.secondary)
             }
