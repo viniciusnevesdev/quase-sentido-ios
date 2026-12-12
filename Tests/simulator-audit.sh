@@ -61,3 +61,11 @@ xcrun simctl ui "$UDID" appearance dark
 sleep 1
 xcrun simctl io "$UDID" screenshot VisualEvaluationDark.png
 xcrun simctl ui "$UDID" appearance light
+xcrun simctl terminate "$UDID" dev.quasesentido.ios || true
+xcrun simctl launch "$UDID" dev.quasesentido.ios --qs-visual-evaluation-rated
+sleep 2
+xcrun simctl io "$UDID" screenshot VisualEvaluationRatedLight.png
+xcrun simctl ui "$UDID" appearance dark
+sleep 3
+xcrun simctl io "$UDID" screenshot VisualEvaluationRatedDark.png
+xcrun simctl ui "$UDID" appearance light

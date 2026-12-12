@@ -41,6 +41,17 @@ import Foundation
     precondition(RatingChoice(draft:"",record:old) == .legacyVerdict(.good))
     precondition(RatingChoice(draft:"none",record:old) == .none)
     precondition(QualityRating.allCases.map(\.engineScore)==[0,2,5,8,10])
+    precondition(RatingChoice.none.sliderPosition==3)
+    precondition(RatingChoice.legacyScore(0).sliderPosition==3)
+    precondition(RatingChoice.legacyVerdict(.good).sliderPosition==3)
+    for q in QualityRating.allCases{
+        precondition(RatingChoice.quality(q).sliderPosition==q.rawValue)
+    }
+    var unrated=FeedbackRecord(entry:entry)
+    RatingChoice.none.apply(to:&unrated)
+    precondition(unrated.quality==nil && unrated.score==nil && unrated.verdict==nil)
+    RatingChoice.quality(.neutral).apply(to:&unrated)
+    precondition(unrated.quality == .neutral && unrated.ratingLabel=="Indiferente")
     print("Review v3: legacy category, score zero, original/edit, tags, groups and contribution export approved")
  }
 }

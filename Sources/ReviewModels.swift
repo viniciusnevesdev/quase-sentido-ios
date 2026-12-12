@@ -57,6 +57,10 @@ enum RatingChoice:Hashable{
         case .legacyVerdict(let v):return v.rawValue
         }
     }
+    var sliderPosition:Int{
+        if case .quality(let q)=self{return q.rawValue}
+        return 3
+    }
     var isLegacy:Bool{
         switch self{case .legacyScore,.legacyVerdict:return true;default:return false}
     }

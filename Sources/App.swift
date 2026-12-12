@@ -255,7 +255,7 @@ import Foundation
     var body: some Scene { WindowGroup {
         Group{
             #if QS_AUDIT
-            if ProcessInfo.processInfo.arguments.contains("--qs-visual-evaluation"){
+            if ProcessInfo.processInfo.arguments.contains("--qs-visual-evaluation") || ProcessInfo.processInfo.arguments.contains("--qs-visual-evaluation-rated"){
                 NavigationStack{EvaluationView(entry:CaptionEntry(engine:"0.6.3",text:"Uma legenda de demonstração.",raw:"{}",input:"{}",option:1))}
             }else{RootView()}
             #else
@@ -738,7 +738,7 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.3")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.4")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink { PerformanceView() } label:{Label { Text("Diagnóstico de desempenho").foregroundStyle(.primary) } icon: { Image(systemName:"gauge.with.dots.needle.33percent").foregroundStyle(Color(uiColor:.systemTeal)) }}

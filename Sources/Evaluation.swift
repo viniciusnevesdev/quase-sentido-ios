@@ -7,7 +7,6 @@ struct EvaluationView:View{
     let entry:CaptionEntry
     @State private var rating:RatingChoice = .none
     @State private var legacyChoice:RatingChoice?=nil
-    @State private var reasonsExpanded=false
     @State private var reasons:Set<String>=[]
     @State private var correction=""
     @State private var note=""
@@ -19,25 +18,69 @@ struct EvaluationView:View{
     var body:some View{
         Form{
             Section("Qualidade"){
-                Picker("Qualidade",selection:$rating){
-                    Text("Sem nota").tag(RatingChoice.none)
-                    if let legacyChoice{
-                        Text("Nota anterior: "+legacyChoice.label).tag(legacyChoice)
+                VStack(alignment:.leading,spacing:4){
+                    HStack{
+                        Text(rating.label).font(.headline)
+                        Spacer(minLength:8)
+                        if case .quality(let q)=rating{
+                            Text("\(q.rawValue)/5").monospacedDigit().foregroundStyle(.secondary)
+                        }
                     }
-                    ForEach(QualityRating.allCases){q in
-                        Text(q.label).tag(RatingChoice.quality(q))
+                    SteppedSlider(value:Binding(get:{rating.sliderPosition},set:{next in
+                        if let q=QualityRating(rawValue:next){rating = .quality(q)}
+                    }),range:1...5,label:"Qualidade da legenda")
+                    HStack{
+                        Text("Muito ruim")
+                        Spacer(minLength:8)
+                        Text("Muito bom")
+                    }.font(.caption).foregroundStyle(.secondary)
+                    if rating == .none || rating.isLegacy{
+                        // The preview thumb starts at 3; merely displaying it is not a vote.
+                        Button("Marcar 3 · Indiferente"){rating = .quality(.neutral)}
+                            .font(.subheadline)
+                        if rating.isLegacy{
+                            Text("Nota anterior preservada até escolher uma nova.").font(.caption).foregroundStyle(.secondary)
+                        }
                     }
-                }.pickerStyle(.inline).labelsHidden()
+                    if rating != .none{
+                        Button("Remover nota"){rating = .none}.font(.subheadline)
+                    }
+                    if let legacyChoice,rating != legacyChoice{
+                        Button("Manter nota anterior: "+legacyChoice.label){rating=legacyChoice}
+                            .font(.subheadline)
+                    }
+                }.padding(.vertical,2)
             }
             Section{
-                DisclosureGroup(isExpanded:$reasonsExpanded){
-                    ForEach(FeedbackReasons.all,id:\.self){reason in
-                        Toggle(reason,isOn:Binding(get:{reasons.contains(reason)},set:{chosen in
-                            if chosen{reasons.insert(reason)}else{reasons.remove(reason)}
-                        }))
+                ChipLayout(spacing:4){
+                    ForEach(FeedbackReasons.all+reasons.subtracting(Set(FeedbackReasons.all)).sorted(),id:\.self){reason in
+                        let chosen=reasons.contains(reason)
+                        Button{
+                            if chosen{reasons.remove(reason)}else{reasons.insert(reason)}
+                        }label:{
+                            HStack(spacing:4){
+                                Image(systemName:"checkmark")
+                                    .font(.caption.weight(.semibold))
+                                    .opacity(chosen ? 1:0)
+                                    .accessibilityHidden(true)
+                                Text(reason).foregroundStyle(.primary)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .font(.subheadline)
+                            .frame(minHeight:32)
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.regular)
+                        .tint(chosen ? Color.orange:Color.secondary)
+                        .accessibilityAddTraits(chosen ? .isSelected:[])
                     }
-                }label:{
-                    LabeledContent("Motivos opcionais",value:reasons.isEmpty ? "":String(reasons.count))
+                }
+            }header:{
+                HStack{
+                    Text("Motivos opcionais")
+                    Spacer()
+                    if !reasons.isEmpty{Text(String(reasons.count)).monospacedDigit()}
                 }
             }
             Section{
@@ -70,6 +113,12 @@ struct EvaluationView:View{
             let prior=RatingChoice(record:r)
             legacyChoice=rating.isLegacy ? rating:(prior.isLegacy ? prior:nil)
             reasons=Set((try? JSONDecoder().decode([String].self,from:Data(b.fourth.utf8))) ?? [])
+            #if QS_AUDIT
+            if ProcessInfo.processInfo.arguments.contains("--qs-visual-evaluation-rated"){
+                rating = .quality(.bad)
+                reasons=["Repetitivo","Sem graça","Explica a piada"]
+            }
+            #endif
             loaded=true
         }
         .onChange(of:rating){_,_ in draft()}.onChange(of:reasons){_,_ in draft()}
