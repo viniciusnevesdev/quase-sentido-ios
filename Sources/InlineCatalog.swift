@@ -19,7 +19,7 @@ struct InlineProducts:View{
                         Spacer(minLength:8)
                         Image(systemName:chosen ? "checkmark.circle.fill":"circle")
                             .foregroundStyle(chosen ? Color.accentColor:Color.secondary)
-                    }.frame(minHeight:44).contentShape(Rectangle())
+                    }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(!chosen && selection.count>=50)
                     .accessibilityAddTraits(chosen ? .isSelected:[])
             }

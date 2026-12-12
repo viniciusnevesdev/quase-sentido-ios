@@ -21,9 +21,14 @@ struct FeedbackCenter: View {
     var body: some View {
         Form {
             Section("Avaliações salvas") {
-                LabeledContent("Com nota 0–10",value:String(store.feedbackRecords.filter{$0.score != nil}.count))
-                ForEach(Verdict.allCases) { v in
-                    LabeledContent(v.rawValue,value:String(store.feedbackRecords.filter{$0.verdict==v && $0.score==nil}.count))
+                ForEach(QualityRating.allCases){q in
+                    LabeledContent(q.label,value:String(store.feedbackRecords.filter{$0.quality==q}.count))
+                }
+                DisclosureGroup("Escalas anteriores"){
+                    LabeledContent("Notas 0–10",value:String(store.feedbackRecords.filter{$0.score != nil}.count))
+                    ForEach(Verdict.allCases) { v in
+                        LabeledContent(v.rawValue,value:String(store.feedbackRecords.filter{$0.verdict==v && $0.score==nil && $0.quality==nil}.count))
+                    }
                 }
                 Button("Exportar todas em JSON",systemImage:"square.and.arrow.up") {
                     do {document=FeedbackDocument(data:try FeedbackExport.data(store.feedbackRecords,contributions:store.state.contributions ?? []));exporting=true}
@@ -33,7 +38,7 @@ struct FeedbackCenter: View {
             }
             Section("Aprendizado local") {
                 Toggle("Usar minhas avaliações",isOn:Binding(get:{store.state.learningEnabled ?? true},set:{store.setLearning($0)}))
-                Text("O motor 0.6.3 considera notas e motivos específicos, além das avaliações antigas por categoria. Erros factuais não viram preferências de humor. Correções e sugestões ficam registradas para revisão.").font(.footnote).foregroundStyle(.secondary)
+                Text("O motor 0.6.3 considera a nova escala de 1 a 5, as notas anteriores e os motivos específicos. Erros factuais não viram preferências de humor. Correções e sugestões ficam registradas para revisão.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Registros") {
                 ForEach(store.feedbackRecords) { r in

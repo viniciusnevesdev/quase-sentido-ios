@@ -11,16 +11,77 @@ enum Verdict: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var icon: String { switch self {case .good:return "hand.thumbsup";case .fair:return "minus.circle";case .bad:return "hand.thumbsdown"} }
 }
+enum QualityRating:Int,Codable,CaseIterable,Identifiable{
+    case veryBad=1,bad,neutral,good,veryGood
+    var id:Int{rawValue}
+    var label:String{
+        switch self{
+        case .veryBad:return "Muito ruim"
+        case .bad:return "Ruim"
+        case .neutral:return "Indiferente"
+        case .good:return "Bom"
+        case .veryGood:return "Muito bom"
+        }
+    }
+    // Bridge only; the stored rating stays on its actual 1–5 scale.
+    var engineScore:Int{[0,2,5,8,10][rawValue-1]}
+}
+enum RatingChoice:Hashable{
+    case none, quality(QualityRating), legacyScore(Int), legacyVerdict(Verdict)
+    init(record:FeedbackRecord?){
+        if let q=record?.quality{self = .quality(q)}
+        else if let n=record?.score,(0...10).contains(n){self = .legacyScore(n)}
+        else if let v=record?.verdict{self = .legacyVerdict(v)}
+        else{self = .none}
+    }
+    init(draft:String,record:FeedbackRecord?){
+        if draft=="none"{self = .none}
+        else if draft.hasPrefix("quality:"),let n=Int(draft.dropFirst(8)),let q=QualityRating(rawValue:n){self = .quality(q)}
+        else if draft.hasPrefix("verdict:"),let v=Verdict(rawValue:String(draft.dropFirst(8))){self = .legacyVerdict(v)}
+        else if let n=Int(draft),(0...10).contains(n){self = .legacyScore(n)}
+        else{self.init(record:record)}
+    }
+    var draft:String{
+        switch self{
+        case .none:return "none"
+        case .quality(let q):return "quality:"+String(q.rawValue)
+        case .legacyScore(let n):return String(n)
+        case .legacyVerdict(let v):return "verdict:"+v.rawValue
+        }
+    }
+    var label:String{
+        switch self{
+        case .none:return "Sem nota"
+        case .quality(let q):return q.label
+        case .legacyScore(let n):return "\(n)/10"
+        case .legacyVerdict(let v):return v.rawValue
+        }
+    }
+    var isLegacy:Bool{
+        switch self{case .legacyScore,.legacyVerdict:return true;default:return false}
+    }
+    func apply(to record:inout FeedbackRecord){
+        record.quality=nil;record.score=nil;record.verdict=nil
+        switch self{
+        case .none:break
+        case .quality(let q):record.quality=q
+        case .legacyScore(let n):record.score=n
+        case .legacyVerdict(let v):record.verdict=v
+        }
+    }
+}
 struct FeedbackRecord: Codable, Identifiable, Equatable {
     var id: UUID { entry.id }
     var entry: CaptionEntry
     var verdict: Verdict? = nil
     var score: Int? = nil
+    var quality: QualityRating? = nil
     var reasons: [String] = []
     var correction = ""
     var note = ""
     var date = Date()
     var ratingLabel:String {
+        if let quality{return quality.label}
         if let score {return "\(score)/10"}
         return verdict?.rawValue ?? "Sem nota"
     }
@@ -34,13 +95,17 @@ enum FeedbackExport {
             var row:[String:Any] = ["id":r.id.uuidString,"geradoEm":ISO8601DateFormatter().string(from:r.entry.date),"avaliadoEm":ISO8601DateFormatter().string(from:r.date),"motor":r.entry.engine,"opcao":r.entry.option,"entrada":(try? JSONSerialization.jsonObject(with:Data(r.entry.input.utf8))) ?? r.entry.input,"metadados":(try? JSONSerialization.jsonObject(with:Data(r.entry.raw.utf8))) ?? r.entry.raw,"original":r.entry.text,"motivos":r.reasons,"corrigido":r.correction == r.entry.text ? "" : r.correction,"observacao":r.note]
             row["avaliacao"]=r.verdict?.rawValue as Any? ?? NSNull()
             row["nota"]=r.score as Any? ?? NSNull()
-            if r.score != nil {row["escala"]=["min":0,"max":10]}
+            if let q=r.quality{
+                row["nota"]=q.rawValue
+                row["avaliacao"]=q.label
+                row["escala"]=["min":1,"max":5]
+            }else if r.score != nil {row["escala"]=["min":0,"max":10]}
             if let batch=r.entry.batchID {row["sessao"]=batch.uuidString}
             return row
         }
         let encoder=JSONEncoder();encoder.dateEncodingStrategy = .iso8601
         let creative=try JSONSerialization.jsonObject(with:encoder.encode(contributions))
-        return try JSONSerialization.data(withJSONObject:["schema":"quase-sentido.avaliacoes.v3","registros":items,"contribuicoes":creative],options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])
+        return try JSONSerialization.data(withJSONObject:["schema":records.contains(where:{$0.quality != nil}) ? "quase-sentido.avaliacoes.v4":"quase-sentido.avaliacoes.v3","registros":items,"contribuicoes":creative],options:[.prettyPrinted,.sortedKeys,.withoutEscapingSlashes])
     }
 }
 enum ContributionKind:String,Codable,CaseIterable,Identifiable{

@@ -58,6 +58,15 @@ import Foundation
     var malformedEntry=entry;malformedEntry.engine="0.6.3"
     malformedEntry.raw=#"{"texto":"legenda","percursos":[null]}"#
     var goodEntry=malformedEntry;goodEntry.raw=#"{"texto":"legenda","percursos":[{"nos":["a","b"]}]}"#
+    var qualityState=StoredState()
+    for q in QualityRating.allCases{
+        let record=FeedbackRecord(entry:goodEntry,quality:q)
+        qualityState.applyFeedback(record)
+        precondition(qualityState.evaluations?.first?.quality==q)
+        precondition(GenerationPayload.training([record]).first?["score"] as? Int==q.engineScore)
+    }
+    _=qualityState.migrate(supported:["0.6.3"])
+    precondition(qualityState.evaluations?.first?.quality == .veryGood)
     let training=GenerationPayload.training([FeedbackRecord(entry:malformedEntry,score:2),FeedbackRecord(entry:goodEntry,score:9)])
     precondition(training.count==1 && training[0]["score"] as? Int==9)
     // A corrupt file must not be implicitly overwritten by read.

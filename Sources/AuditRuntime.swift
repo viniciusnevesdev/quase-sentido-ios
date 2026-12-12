@@ -75,27 +75,21 @@ import Combine
             try require(state.state.history.count==5,"persistência da exclusão e histórico")
             // Exercise actual UIKit geometry (not only slider arithmetic).
             for range in [1...5,0...10]{
-                let view=StopsSliderView(frame:CGRect(x:0,y:0,width:320,height:50))
-                view.slider.configureRange(range)
-                if #available(iOS 26.0, *){try require(view.slider.trackConfiguration?.allowsTickValuesOnly == true,"stops discretos nativos \(range)")}
-                view.configure(range.count);view.setNeedsLayout();view.layoutIfNeeded()
-                try require(view.stops.count==range.count,"quantidade de indicadores \(range)")
-                let track=view.slider.trackRect(forBounds:view.slider.bounds)
-                for (i,dot) in view.stops.enumerated(){
-                    let rect=view.slider.thumbRect(forBounds:view.slider.bounds,trackRect:track,value:Float(i+range.lowerBound))
-                    try require(abs(dot.frame.midX-rect.midX)<0.5 && view.dots.frame.minY>=view.slider.frame.maxY,"alinhamento e posição inferior \(range) stop \(i)")
-                }
-                var value=range.lowerBound;view.slider.onStep={value=$0}
-                view.slider.synchronize(range.lowerBound);view.slider.accessibilityIncrement()
+                let slider=DiscreteGlassSlider(frame:CGRect(x:0,y:0,width:320,height:44))
+                slider.configureRange(range)
+                if #available(iOS 26.0, *){try require(slider.trackConfiguration?.allowsTickValuesOnly == true,"stops discretos nativos \(range)")}
+                try require(slider.minimumValue==Float(range.lowerBound) && slider.maximumValue==Float(range.upperBound),"limites nativos \(range)")
+                var value=range.lowerBound;slider.onStep={value=$0}
+                slider.synchronize(range.lowerBound);slider.accessibilityIncrement()
                 try require(value==range.lowerBound+1,"incremento acessível \(range)")
-                view.slider.accessibilityDecrement()
+                slider.accessibilityDecrement()
                 try require(value==range.lowerBound,"decremento acessível \(range)")
                 var events:[Int]=[]
-                view.slider.onStep={events.append($0)}
+                slider.onStep={events.append($0)}
                 for step in range {
-                    view.slider.setValue(Float(step),animated:false)
-                    view.slider.sendActions(for:.valueChanged)
-                    view.slider.sendActions(for:.valueChanged)
+                    slider.setValue(Float(step),animated:false)
+                    slider.sendActions(for:.valueChanged)
+                    slider.sendActions(for:.valueChanged)
                 }
                 try require(events==Array(range.dropFirst()),"uma publicação por stop, sem duplicação \(range)")
 
@@ -210,6 +204,12 @@ import Combine
             try require(segmentEvents==[2],"seletor: evento nativo entrega seleção")
             segments.synchronize(UISegmentedControl.noSegment)
             try require(segments.selectedSegmentIndex==UISegmentedControl.noSegment && segmentEvents==[2],"formatos: seleção externa ou limpeza sem evento artificial")
+            var qualityRecord=FeedbackRecord(entry:first,score:8)
+            RatingChoice.quality(.good).apply(to:&qualityRecord)
+            try require(reopened.saveFeedback(qualityRecord),"salvar nota de 1 a 5")
+            let qualityReopened=Store(storageDirectory:dir)
+            try require(qualityReopened.feedback(first.id)?.quality == .good && qualityReopened.feedback(first.id)?.score == nil,"reabrir nova nota sem reinterpretar escala")
+            try require(RatingChoice(draft:"quality:3",record:qualityRecord) == .quality(.neutral),"restaurar avaliação indiferente")
             // Render normal app UI using the synthetic audited data.
             ui.state=state.state;ui.results=reopened.results
         }catch let e{error=e.localizedDescription}

@@ -26,6 +26,21 @@ import Foundation
     rated.correction=entry.text
     let equal=try JSONSerialization.jsonObject(with:FeedbackExport.data([rated])) as! [String:Any]
     precondition((equal["registros"] as! [[String:Any]])[0]["corrigido"] as? String=="")
+    for q in QualityRating.allCases{
+        var fresh=FeedbackRecord(entry:entry,verdict:.good,score:9)
+        RatingChoice.quality(q).apply(to:&fresh)
+        let restored=try JSONDecoder().decode(FeedbackRecord.self,from:JSONEncoder().encode(fresh))
+        precondition(restored.quality==q && restored.score==nil && restored.verdict==nil && restored.ratingLabel==q.label)
+        precondition(RatingChoice(draft:RatingChoice.quality(q).draft,record:old) == .quality(q))
+        let json=try JSONSerialization.jsonObject(with:FeedbackExport.data([fresh,zero])) as! [String:Any]
+        let rows=json["registros"] as! [[String:Any]]
+        precondition(json["schema"] as? String=="quase-sentido.avaliacoes.v4" && rows[0]["nota"] as? Int==q.rawValue && (rows[0]["escala"] as? [String:Int])==["min":1,"max":5])
+        precondition(rows[1]["nota"] as? Int==0 && (rows[1]["escala"] as? [String:Int])==["min":0,"max":10])
+    }
+    precondition(RatingChoice(draft:"0",record:old) == .legacyScore(0))
+    precondition(RatingChoice(draft:"",record:old) == .legacyVerdict(.good))
+    precondition(RatingChoice(draft:"none",record:old) == .none)
+    precondition(QualityRating.allCases.map(\.engineScore)==[0,2,5,8,10])
     print("Review v3: legacy category, score zero, original/edit, tags, groups and contribution export approved")
  }
 }

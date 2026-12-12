@@ -10,9 +10,11 @@ import Foundation
         state.history=[entry];state.evaluations=[FeedbackRecord(entry:entry,score:0)]
         let longID="association."+String(repeating:"é",count:120)
         let buffers=["catalog":EditorBuffer(first:"Texto — inválido"),longID:EditorBuffer(first:"Relação extensa")]
+        var ratedEntry=entry;ratedEntry.id=UUID()
+        state.evaluations?.append(FeedbackRecord(entry:ratedEntry,quality:.neutral))
         let data=try BackupCodec.encode(state,drafts:buffers)
         let candidate=try BackupCodec.decode(data,supported:["0.6.3","0.5.5"])
-        precondition(candidate.state.engine=="0.6.3" && candidate.state.history==state.history && candidate.drafts==buffers)
+        precondition(candidate.state.engine=="0.6.3" && candidate.state.history==state.history && candidate.drafts==buffers && candidate.state.evaluations==state.evaluations)
         let epoch=UUID()
         try EditorDrafts.stage(buffers,base:base,epoch:epoch)
         let read=try EditorDrafts.snapshot(base:base,epoch:epoch,includeLegacyDefaults:false)

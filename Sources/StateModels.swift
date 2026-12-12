@@ -59,7 +59,8 @@ extension StoredState {
         if let records=evaluations {
             let normalized=records.map { record -> FeedbackRecord in
                 var r=record
-                if let score=r.score {
+                if r.quality != nil {r.score=nil;r.verdict=nil}
+                else if let score=r.score {
                     if (0...10).contains(score) {r.verdict=nil}
                     else {r.score=nil}
                 }
@@ -77,9 +78,10 @@ extension StoredState {
     }
     mutating func applyFeedback(_ record:FeedbackRecord){
         var r=record
-        if let score=r.score {if (0...10).contains(score){r.verdict=nil}else{r.score=nil}}
+        if r.quality != nil {r.score=nil;r.verdict=nil}
+        else if let score=r.score {if (0...10).contains(score){r.verdict=nil}else{r.score=nil}}
         var rows=(evaluations ?? []).filter{$0.id != r.id}
-        if r.score != nil || r.verdict != nil || !r.reasons.isEmpty || !r.correction.isEmpty || !r.note.isEmpty {rows.append(r)}
+        if r.quality != nil || r.score != nil || r.verdict != nil || !r.reasons.isEmpty || !r.correction.isEmpty || !r.note.isEmpty {rows.append(r)}
         evaluations=rows
     }
 }
@@ -130,7 +132,8 @@ enum GenerationPayload {
                   let metadata=try? JSONSerialization.jsonObject(with:Data(record.entry.raw.utf8)),
                   let rowMetadata=metadata as? [String:Any],validMetadata(rowMetadata) else{return nil}
             var row:[String:Any]=["reasons":record.reasons,"metadata":rowMetadata,"correction":record.correction]
-            if let score=record.score{row["score"]=score}
+            if let quality=record.quality{row["score"]=quality.engineScore}
+            else if let score=record.score{row["score"]=score}
             else if let verdict=record.verdict{row["verdict"]=verdict.rawValue}
             return row
         }
