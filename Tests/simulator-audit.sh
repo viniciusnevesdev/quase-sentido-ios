@@ -38,4 +38,18 @@ python3 - "$REPORT" <<'PY'
 import json,sys
 d=json.load(open(sys.argv[1]));assert d['success'],d
 PY
+# Capture actual rendered native views; audit fixture is isolated to simulator.
+sleep 2
 xcrun simctl io "$UDID" screenshot SimulatorAudit.png
+xcrun simctl ui "$UDID" appearance dark
+sleep 1
+xcrun simctl io "$UDID" screenshot VisualResultsDark.png
+xcrun simctl terminate "$UDID" dev.quasesentido.ios || true
+xcrun simctl ui "$UDID" appearance light
+xcrun simctl launch "$UDID" dev.quasesentido.ios --qs-visual-form
+sleep 2
+xcrun simctl io "$UDID" screenshot VisualFormLight.png
+xcrun simctl ui "$UDID" appearance dark
+sleep 1
+xcrun simctl io "$UDID" screenshot VisualFormDark.png
+xcrun simctl ui "$UDID" appearance light

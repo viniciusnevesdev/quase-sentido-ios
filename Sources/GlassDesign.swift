@@ -26,6 +26,7 @@ struct GlassSegments<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [(String, Value)]
+    var showsTitle=true
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -68,8 +69,8 @@ struct GlassSegments<Value: Hashable>: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
+            if showsTitle{Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)}
             if #available(iOS 26.0, *) {
                 GlassEffectContainer(spacing: 4) { segments }
             } else {

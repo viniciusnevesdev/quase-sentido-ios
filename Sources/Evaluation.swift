@@ -48,8 +48,7 @@ struct EvaluationView:View{
                             HStack(spacing:4){if reasons.contains(reason){Image(systemName:"checkmark")};Text(reason)}
                                 .font(.subheadline).padding(.horizontal,10).frame(minHeight:44)
                                 .foregroundStyle(reasons.contains(reason) ? Color.primary : Color.secondary)
-                                .background(Color.secondary.opacity(0.08),in:Capsule())
-                                .modifier(GlassSelection(selected:reasons.contains(reason)))
+                                .background(reasons.contains(reason) ? Color.accentColor.opacity(0.14) : Color(uiColor: .tertiarySystemFill),in:Capsule())
                         }.buttonStyle(.plain).accessibilityAddTraits(reasons.contains(reason) ? .isSelected : [])
                     }
                 }
@@ -70,7 +69,7 @@ struct EvaluationView:View{
                 Label("Rascunho salvo durante a edição",systemImage:"checkmark.shield").font(.caption).foregroundStyle(.secondary)
                 if !message.isEmpty{Text(message).font(.footnote).foregroundStyle(.orange)}
             }
-        }.listSectionSpacing(10).navigationTitle("Avaliar legenda").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("Avaliar legenda").navigationBarTitleDisplayMode(.inline)
         .toolbar{
             ToolbarItem(placement:.cancellationAction){Button("Fechar"){draft();dismiss()}}
             ToolbarItem(placement:.confirmationAction){Button("Salvar"){save()}}

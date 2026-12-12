@@ -40,7 +40,10 @@ struct ArchiveView: View {
         let filtered=visible
         let groups=HistoryGroup.make(filtered)
         List{
-            if filtered.isEmpty{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}
+            if filtered.isEmpty{
+                if !search.isEmpty{ContentUnavailableView.search(text:search)}
+                else{ContentUnavailableView(favorites ? "Sem favoritos":"Sem legendas",systemImage:favorites ? "heart":"clock",description:Text("As legendas geradas aparecerão aqui."))}
+            }
             ForEach(Array(groups.prefix(limit))){group in
                 if let first=group.entries.first{
                     Section {
@@ -68,7 +71,7 @@ struct ArchiveView: View {
                 }
             }
             if groups.count>limit{Button("Mostrar mais sessões"){limit+=50}}
-        }.listSectionSpacing(10)
+        }.listStyle(.insetGrouped)
          .navigationTitle(favorites ? "Favoritos":"Histórico")
          .searchable(text:$search,prompt:"Buscar legendas ou entradas").onChange(of:search){_,_ in limit=50}
          .alert("Excluir esta legenda?",isPresented:Binding(get:{toDelete != nil},set:{if !$0{toDelete=nil}})){

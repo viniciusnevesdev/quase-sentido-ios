@@ -258,6 +258,16 @@ private let accent = Color(red: 0.42, green: 0.39, blue: 0.88)
             .task {
                 #if QS_AUDIT
                 if ProcessInfo.processInfo.arguments.contains("--qs-audit"){await AppAudit.run(ui:store)}
+                else if ProcessInfo.processInfo.arguments.contains("--qs-visual-form"){
+                    var fixture=StoredState()
+                    fixture.products=["Gel A","Top coat","Esmalte nude"]
+                    fixture.draft.procedure="Alongamento"
+                    fixture.draft.shape="amendoado"
+                    fixture.draft.selected=["Gel A"]
+                    fixture.draft.color="Nude"
+                    fixture.draft.context="Naturalidade"
+                    store.state=fixture
+                }
                 #endif
             }
     } }
@@ -278,159 +288,210 @@ struct RootView: View {
 }
 struct GeneratorView: View {
     @EnvironmentObject var store: Store
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focused: Bool
     @State private var showCatalog = false
     @State private var confirmNew=false
+    @State private var showingResults=false
+    private var v:String{store.state.engine}
+    private var legacy:Bool{v=="original"}
+    private var modern:Bool{["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v)}
 
-    private var v: String { store.state.engine }
-    private var legacy: Bool { v == "original" }
-    private var modern: Bool { ["0.5.0","0.5.1","0.5.3","0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v) }
-    var body: some View {
-        ScrollViewReader { proxy in
-        Form {
-            Section {
-                HStack {
-                    Text("Quase Nexo").font(.title2.weight(.semibold))
-                    Spacer(minLength:8)
-                    Text(v=="original" ? "Original" : "Motor "+v)
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                }.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    .accessibilityElement(children:.combine)
-            }
-            Section {
-                if legacy {
+    private func field(_ title:String,_ path:WritableKeyPath<Draft,String>)->some View{
+        LabeledContent(title){
+            TextField("Opcional",text:store.draftBinding(path))
+                .multilineTextAlignment(.trailing)
+                .accessibilityLabel(title)
+                .focused($focused)
+        }
+    }
+    var body:some View{
+        Form{
+            Section("Tipo de legenda"){
+                if legacy{
                     TextField("Tema",text:store.draftBinding(\.context),axis:.vertical).lineLimit(2...5).focused($focused)
-                    Picker("Estilo",selection:store.draftBinding(\.legacyStyle)) { Text("Jornalístico").tag("news");Text("Fofoca").tag("gossip");Text("Institucional").tag("institution");Text("Acadêmico").tag("academic");Text("Informal").tag("casual") }
+                    Picker("Estilo",selection:store.draftBinding(\.legacyStyle)){
+                        Text("Jornalístico").tag("news");Text("Fofoca").tag("gossip");Text("Institucional").tag("institution");Text("Acadêmico").tag("academic");Text("Informal").tag("casual")
+                    }
                     Toggle("Emojis",isOn:store.draftBinding(\.emoji))
-                    Text("Motor histórico: não recebe dados profissionais estruturados.").font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    GlassSegments(title:"Tipo de texto",selection:store.draftBinding(\.mode),options:[("Unhas","profissional"),("Pessoal","pessoal"),("Mensagem","mensagem")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
+                }else{
+                    GlassSegments(title:"Tipo de texto",selection:store.draftBinding(\.mode),options:[("Unhas","profissional"),("Pessoal","pessoal"),("Mensagem","mensagem")],showsTitle:false)
                 }
             }
-            if !legacy && store.state.draft.mode == "profissional" {
-                Section("Trabalho") {
-                    TextField("Procedimento",text:store.draftBinding(\.procedure)).focused($focused)
+            if !legacy && store.state.draft.mode=="profissional"{
+                Section("Trabalho"){
+                    field("Procedimento",\.procedure)
                     InlineShapePicker(shapes:store.state.shapes,selection:store.draftBinding(\.shape))
-                        .listRowInsets(EdgeInsets(top:5,leading:16,bottom:5,trailing:16))
-                    TextField("Cor",text:store.draftBinding(\.color)).focused($focused)
-                    TextField("Efeito",text:store.draftBinding(\.effect)).focused($focused)
-                    TextField("Acabamento",text:store.draftBinding(\.finish)).focused($focused)
-                    InlineProducts(products:store.state.products,selection:store.draftBinding(\.selected))
-                        .listRowInsets(EdgeInsets(top:5,leading:16,bottom:5,trailing:16))
-                    Button("Editar catálogo",systemImage:"list.bullet.rectangle") { showCatalog=true }
+                    field("Cor",\.color)
+                    field("Efeito",\.effect)
+                    field("Acabamento",\.finish)
                 }
+                InlineProducts(products:store.state.products,selection:store.draftBinding(\.selected),onEdit:{focused=false;showCatalog=true})
             }
-            if !legacy {
-                Section("Contexto") {
-                    GlassSegments(title:"Entrada",selection:store.draftBinding(\.contextType),options:[("Palavras / frases","palavras"),("Texto-base","textoBase")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
-                    TextField(store.state.draft.contextType == "palavras" ? "Uma palavra ou frase por linha" : "Escreva seu texto-base",text:store.draftBinding(\.context),axis:.vertical).lineLimit(3...8).focused($focused)
-                    VStack(alignment:.leading,spacing:4){
-                        Text("Termos obrigatórios").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        TextField("Uma expressão por linha",text:store.draftBinding(\.mandatory),axis:.vertical).lineLimit(2...5).focused($focused)
-                    }
-                    VStack(alignment:.leading,spacing:4){
-                        Text("Menções · até 5").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        TextField("@perfil",text:store.draftBinding(\.mentions),axis:.vertical).lineLimit(1...5).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
-                    }
+            if !legacy{
+                Section("Contexto"){
+                    GlassSegments(title:"Entrada",selection:store.draftBinding(\.contextType),options:[("Palavras / frases","palavras"),("Texto-base","textoBase")],showsTitle:false)
+                    TextField(store.state.draft.contextType=="palavras" ? "Uma palavra ou frase por linha":"Escreva seu texto-base",text:store.draftBinding(\.context),axis:.vertical).lineLimit(3...8).focused($focused)
                 }
+                Section{
+                    TextField("Uma expressão por linha",text:store.draftBinding(\.mandatory),axis:.vertical).lineLimit(2...5).focused($focused)
+                }header:{Text("Termos obrigatórios")}
+                Section{
+                    TextField("@perfil",text:store.draftBinding(\.mentions),axis:.vertical).lineLimit(1...5).textInputAutocapitalization(.never).autocorrectionDisabled().focused($focused)
+                }header:{Text("Menções · até 5")}
             }
-            Section("Humor e extensão") {
-                if ["0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v) {
-                    VStack(alignment:.leading,spacing:4) {
-                        HStack { Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit() }
+            Section("Humor e extensão"){
+                if ["0.5.5","0.6.0","0.6.1","0.6.2","0.6.3"].contains(v){
+                    VStack(alignment:.leading,spacing:4){
+                        HStack{Text("Estilo humorístico");Spacer();Text("\(store.state.draft.style)/5").foregroundStyle(.secondary).monospacedDigit()}
                         SteppedSlider(value:store.draftBinding(\.style),range:1...5,label:"Estilo humorístico")
-                        HStack { Text("Pseudológica");Spacer();Text("Devaneio") }.font(.caption).foregroundStyle(.secondary)
+                        HStack{Text("Pseudológica");Spacer();Text("Devaneio")}.font(.caption).foregroundStyle(.secondary)
                         Text(["Predominantemente pseudológica","Pseudológica com devaneios","Equilíbrio entre estilos","Devaneio com pseudológica","Predominantemente devaneio"][max(0,min(4,store.state.draft.style-1))]).font(.footnote).foregroundStyle(.secondary)
+                    }.padding(.vertical,4)
+                }
+                if modern{
+                    GlassSegments(title:"Nexo",selection:store.draftBinding(\.nexus),options:[("Com nexo","com_nexo"),("Médio","medio"),("Quase sem","quase_sem_nexo")])
+                }else{
+                    VStack(alignment:.leading){
+                        HStack{Text(legacy ? "Coesão":"Intensidade");Spacer();Text("\(store.state.draft.intensity)/5").monospacedDigit().foregroundStyle(.secondary)}
+                        SteppedSlider(value:store.draftBinding(\.intensity),range:1...5,label:legacy ? "Coesão":"Intensidade")
                     }
                 }
-                if modern {
-                    GlassSegments(title:"Nexo",selection:store.draftBinding(\.nexus),options:[("Com nexo","com_nexo"),("Médio","medio"),("Quase sem","quase_sem_nexo")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
-                } else {
-                    VStack(alignment:.leading) {
-                        HStack { Text(legacy ? "Coesão" : "Intensidade");Spacer();Text("\(store.state.draft.intensity)/5").monospacedDigit().foregroundStyle(.secondary) }
-                        SteppedSlider(value:store.draftBinding(\.intensity),range:1...5,label:legacy ? "Coesão" : "Intensidade")
-                    }
-                }
-                GlassSegments(title:"Extensão",selection:store.draftBinding(\.length),options:[("Curta","curta"),("Média","media"),("Longa","longa")]).listRowSeparator(.hidden).listRowInsets(EdgeInsets(top:4,leading:16,bottom:4,trailing:16))
+                GlassSegments(title:"Extensão",selection:store.draftBinding(\.length),options:[("Curta","curta"),("Média","media"),("Longa","longa")])
             }
-            if !store.results.isEmpty {
-                Section {
-                    HStack {
-                        VStack(alignment:.leading,spacing:3){
-                            Text("Legendas").font(.title3.weight(.semibold))
-                            Text("Avalie com um toque.").font(.caption).foregroundStyle(.secondary)
+            if !store.results.isEmpty{
+                Section{
+                    NavigationLink{
+                        GeneratedResultsView()
+                    }label:{
+                        HStack{
+                            Label("Últimas legendas",systemImage:"text.alignleft")
+                            Spacer()
+                            Text(String(store.results.count)).foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        Text("\(store.results.count)").font(.title2.monospacedDigit()).foregroundStyle(accent)
-                    }.id("results")
-                }.listRowBackground(Color.clear)
-                ForEach(store.results) { entry in Section { CaptionRow(entry:entry) } }
+                    }.accessibilityIdentifier("open-results")
+                }
             }
         }
-        .listSectionSpacing(10)
-        .safeAreaInset(edge:.bottom,spacing:0){
-            if !focused {
-                VStack(spacing:8) {
-                    if !store.status.isEmpty {
-                        Text(store.status).font(.caption).foregroundStyle(.secondary)
-                            .padding(.horizontal,12).padding(.vertical,6)
-                            .background(.regularMaterial,in:Capsule())
-                    }
-                    GlassGenerateButton(
-                        title:store.busy ? "Gerando..." : "Gerar 3 legendas",
-                        busy:store.busy
-                    ) {
-                        focused=false
-                        Task{await store.generate()}
-                    }
-                }.padding(.horizontal,20).padding(.vertical,4)
+        .navigationTitle("Quase Nexo")
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar{
+            ToolbarItem(placement:.topBarLeading){
+                Button("Novo",systemImage:"square.and.pencil"){focused=false;confirmNew=true}
+                    .accessibilityIdentifier("new-draft")
             }
-        }
-        .onChange(of:store.results.map(\.id)){_,ids in
-            if !ids.isEmpty{withAnimation(reduceMotion ? nil : .easeInOut(duration:0.3)){proxy.scrollTo("results",anchor:.top)}}
-        }
-        .navigationTitle("Gerar").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement:.topBarTrailing){Button("Novo",systemImage:"square.and.pencil"){focused=false;confirmNew=true}}
+            ToolbarItem(placement:.topBarTrailing){
+                Button{
+                    focused=false
+                    let before=store.results.map(\.id)
+                    Task{
+                        await store.generate()
+                        if !store.results.isEmpty && store.results.map(\.id) != before{showingResults=true}
+                    }
+                }label:{
+                    if store.busy{ProgressView().accessibilityLabel("Gerando legendas")}
+                    else{Text("Gerar").fontWeight(.semibold)}
+                }
+                .disabled(store.busy || !store.storageAvailable)
+                .accessibilityIdentifier("generate")
+            }
             ToolbarItemGroup(placement:.keyboard){Spacer();Button("Concluir"){focused=false}}
         }
-        .confirmationDialog("Começar uma nova legenda?",isPresented:$confirmNew,titleVisibility:.visible){Button("Limpar campos",role:.destructive){store.newDraft()};Button("Cancelar",role:.cancel){}} message:{Text("O histórico e suas preferências serão mantidos.")}
+        .navigationDestination(isPresented:$showingResults){GeneratedResultsView()}
+        .confirmationDialog("Começar uma nova legenda?",isPresented:$confirmNew,titleVisibility:.visible){
+            Button("Limpar campos",role:.destructive){store.newDraft()}
+            Button("Cancelar",role:.cancel){}
+        }message:{Text("O histórico e suas preferências serão mantidos.")}
         .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented:$showCatalog){NavigationStack{CatalogView()}}
+        #if QS_AUDIT
+        .onChange(of:store.results.map(\.id)){_,ids in
+            if ProcessInfo.processInfo.arguments.contains("--qs-audit"),!ids.isEmpty{showingResults=true}
+        }
+        #endif
+    }
+}
+
+struct GeneratedResultsView:View{
+    @EnvironmentObject var store:Store
+    var body:some View{
+        List{
+            if store.results.isEmpty{
+                ContentUnavailableView("Sem legendas",systemImage:"text.alignleft",description:Text("Volte ao formulário para gerar novas opções."))
+            }
+            ForEach(store.results){entry in
+                Section("Opção \(entry.option)"){
+                    CaptionRow(entry:entry,showsHeading:false)
+                }
+            }
+            if !store.status.isEmpty && store.status != "Copiado."{
+                Section{Text(store.status).font(.footnote).foregroundStyle(.secondary)}
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Legendas")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar{
+            ToolbarItem(placement:.topBarTrailing){
+                Button{
+                    Task{await store.generate()}
+                }label:{
+                    if store.busy{ProgressView().accessibilityLabel("Gerando legendas")}
+                    else{Image(systemName:"arrow.clockwise")}
+                }.accessibilityLabel("Gerar novamente")
+                 .disabled(store.busy || !store.storageAvailable)
+                 .accessibilityIdentifier("regenerate")
+            }
         }
     }
 }
-struct CaptionRow: View {
-    @EnvironmentObject var store: Store
-    let entry: CaptionEntry
+
+struct CaptionRow:View{
+    @EnvironmentObject var store:Store
+    let entry:CaptionEntry
+    var showsHeading=true
     @State private var evaluation=false
     @State private var copied=false
     @Environment(\.dynamicTypeSize) private var typeSize
-    var body: some View {
-        VStack(alignment:.leading,spacing:12) {
-            HStack {
-                Text("Opção \(entry.option)").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                Spacer()
-                Text("Motor \(entry.engine)").font(.caption2).foregroundStyle(.secondary)
+    var body:some View{
+        VStack(alignment:.leading,spacing:8){
+            if showsHeading{
+                HStack{
+                    Text("Opção \(entry.option)").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("Motor \(entry.engine)").font(.caption).foregroundStyle(.secondary)
+                }
             }
-            Text(entry.text).font(.body).lineSpacing(4).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
-            let actions = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:8)) : AnyLayout(HStackLayout(spacing:4))
-            actions {
-                Button {store.copy(entry.text);copied=true} label:{Label(copied ? "Copiado" : "Copiar",systemImage:copied ? "checkmark" : "doc.on.doc").frame(minHeight:32)}.qsGlassAction().sensoryFeedback(.success,trigger:copied)
-                if !typeSize.isAccessibilitySize { Spacer(minLength:0) }
-                ShareLink(item:entry.text){Image(systemName:"square.and.arrow.up").frame(minWidth:44,minHeight:44).contentShape(Rectangle())}.accessibilityLabel("Compartilhar")
-                Button {store.toggle(entry.id)} label:{Image(systemName:store.isFavorite(entry.id) ? "heart.fill" : "heart").frame(minWidth:44,minHeight:44).contentShape(Rectangle())}.accessibilityLabel(store.isFavorite(entry.id) ? "Remover favorito" : "Favoritar")
-
+            Text(entry.text).font(.body).textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+                .padding(.vertical,4)
+            let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:4)):AnyLayout(HStackLayout(spacing:8))
+            layout{
+                Button{
+                    store.copy(entry.text);copied=true
+                }label:{
+                    Label(copied ? "Copiado":"Copiar",systemImage:copied ? "checkmark":"doc.on.doc")
+                        .frame(minHeight:44)
+                }.sensoryFeedback(.success,trigger:copied)
+                if !typeSize.isAccessibilitySize{Spacer(minLength:0)}
+                ShareLink(item:entry.text){
+                    Image(systemName:"square.and.arrow.up").frame(minWidth:44,minHeight:44)
+                        .contentShape(Rectangle())
+                }.accessibilityLabel("Compartilhar")
+                Button{store.toggle(entry.id)}label:{
+                    Image(systemName:store.isFavorite(entry.id) ? "heart.fill":"heart")
+                        .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+                }.accessibilityLabel(store.isFavorite(entry.id) ? "Remover favorito":"Favoritar")
             }.buttonStyle(.borderless)
+            Divider()
             Button{evaluation=true}label:{
                 HStack{
-                    Label("Avaliar legenda",systemImage:"slider.horizontal.3").font(.subheadline)
+                    Label("Avaliar",systemImage:"star")
                     Spacer()
-                    Text(store.feedback(entry.id)?.ratingLabel ?? "0–10").font(.caption).foregroundStyle(.secondary)
-                }.frame(minHeight:44)
+                    Text(store.feedback(entry.id)?.ratingLabel ?? "Sem nota")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                }.frame(minHeight:44).contentShape(Rectangle())
             }.buttonStyle(.borderless)
-        }.padding(.vertical,4).sheet(isPresented:$evaluation){NavigationStack{EvaluationView(entry:entry)}}
+        }.sheet(isPresented:$evaluation){NavigationStack{EvaluationView(entry:entry)}}
     }
 }
 struct CatalogView: View {
@@ -631,10 +692,9 @@ struct SettingsView: View {
     @State private var backupFilename="QuaseNexo-backup"
     var body:some View {
         Form {
-            Section("Geração") {
+            Section {
                 Picker("Motor",selection:store.engineBinding){ForEach(NativeEngine.versions,id:\.self){v in Text(v=="original" ? "Original" : v+(v=="0.6.3" ? " · Atual" : v=="0.5.5" ? " · Histórico" : "")).tag(v)}}
-                Text("0.6.3: motor atual, com aprendizado e proteção reforçada dos dados. 0.5.5: alternativa histórica, sem as correções criativas recentes. Históricos e avaliações anteriores permanecem neste aparelho.").font(.footnote).foregroundStyle(.secondary)
-            }
+            }header:{Text("Geração")}footer:{Text("Motor atual: 0.6.3. Alternativa histórica: 0.5.5. Seu histórico é preservado ao trocar.")}
             Section("Avaliação e aprendizado") {
                 NavigationLink {FeedbackCenter()} label:{Label("Minhas avaliações",systemImage:"hand.thumbsup")}
                 NavigationLink {ContributionCenter()} label:{Label("Sugestões criativas",systemImage:"lightbulb")}
@@ -643,7 +703,6 @@ struct SettingsView: View {
                 NavigationLink {CatalogView()} label:{Label("Catálogo de produtos e formatos",systemImage:"list.bullet.rectangle")}
                 NavigationLink {AssociationsView()} label:{Label("Minhas associações",systemImage:"point.3.connected.trianglepath.dotted")}
                 NavigationLink {GlossaryView()} label:{Label("Glossário",systemImage:"book")}
-                Text("Catálogo: seus produtos e formatos. Associações: ligações que os motores compatíveis podem usar no humor. Glossário: como os mecanismos funcionam.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Dados neste aparelho"){
                 LabeledContent("Legendas",value:String(store.state.history.count))
@@ -670,12 +729,12 @@ struct SettingsView: View {
                 Text("Compare significados de palavras com um modelo local da Apple. O laboratório não altera as legendas.").font(.footnote).foregroundStyle(.secondary)
             }
             Section("Sobre"){
-                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.3.9")
+                LabeledContent("Versão",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.4.0")
                 LabeledContent("Motores",value:String(NativeEngine.versions.count))
                 Label("Geração inteiramente offline",systemImage:"wifi.slash")
                 NavigationLink { PerformanceView() } label:{Label("Diagnóstico de desempenho",systemImage:"gauge.with.dots.needle.33percent")}
                 NavigationLink("Fontes e licenças lexicais") { LexicalLicensesView() }
-                Text("Sem IA externa ou conta dentro do aplicativo. As legendas e os catálogos ficam no aparelho. Remover o app pode apagar os dados.").font(.footnote).foregroundStyle(.secondary)
+                Text("Os dados ficam no aparelho. Remover o app pode apagá-los.").font(.footnote).foregroundStyle(.secondary)
             }
         }.navigationTitle("Ajustes").fileExporter(isPresented:$exportingBackup,document:backup,contentType:.json,defaultFilename:backupFilename,onCompletion:backupFinished)
         .fileImporter(isPresented:$importingBackup,allowedContentTypes:[.json],onCompletion:backupImported)
