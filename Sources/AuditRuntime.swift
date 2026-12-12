@@ -194,6 +194,22 @@ import Combine
             try require(rejected,"backup inválido rejeitado antes de substituir")
             performance=try await Task.detached(priority:.utility){try PerformanceProbe.run()}.value
             try require(performance!.generationSeconds.count==3 && performance!.bytes>0,"benchmark local: três lotes e mil registros")
+            // Actual UIKit control configuration and target-action behavior.
+            // These checks do not pretend to reproduce a physical drag.
+            let segments=NativeSegmentControl(frame:CGRect(x:0,y:0,width:300,height:44))
+            segments.configure(["Curta","Média","Longa"])
+            segments.synchronize(1)
+            try require(segments.numberOfSegments==3 && segments.selectedSegmentIndex==1 && !segments.isMomentary,"seletor UIKit nativo: três opções e seleção persistente")
+            var segmentEvents:[Int]=[]
+            segments.onSelection={segmentEvents.append($0)}
+            segments.configure(["Curta","Média","Longa"])
+            segments.synchronize(1)
+            try require(segments.selectedSegmentIndex==1 && segmentEvents.isEmpty,"seletor: atualização idêntica não altera seleção nem dispara evento")
+            segments.selectedSegmentIndex=2
+            segments.sendActions(for:.valueChanged)
+            try require(segmentEvents==[2],"seletor: evento nativo entrega seleção")
+            segments.synchronize(UISegmentedControl.noSegment)
+            try require(segments.selectedSegmentIndex==UISegmentedControl.noSegment && segmentEvents==[2],"formatos: seleção externa ou limpeza sem evento artificial")
             // Render normal app UI using the synthetic audited data.
             ui.state=state.state;ui.results=reopened.results
         }catch let e{error=e.localizedDescription}

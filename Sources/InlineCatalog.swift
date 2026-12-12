@@ -44,47 +44,41 @@ struct InlineShapePicker:View{
     var body:some View{
         let preferred=Array(shapes.prefix(2))
         let others=Array(shapes.dropFirst(2))
-        let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:4)):AnyLayout(HStackLayout(spacing:6))
+        let layout=typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment:.leading,spacing:4)):AnyLayout(HStackLayout(spacing:8))
         VStack(alignment:.leading,spacing:4){
             HStack{
                 Text("Formato").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 Spacer()
                 if !selection.isEmpty{
-                    Button("Limpar"){selection=""}.font(.caption).buttonStyle(.borderless).accessibilityLabel("Limpar formato selecionado")
+                    Button("Limpar"){selection=""}.font(.caption)
+                        .buttonStyle(.borderless).accessibilityLabel("Limpar formato selecionado")
                 }
             }
             layout{
-                ForEach(preferred,id:\.self){shape in
-                    Button{selection=selection==shape ? "":shape}label:{
-                        Text(shape.capitalized).font(.subheadline).multilineTextAlignment(.center)
-                            .frame(maxWidth:.infinity,minHeight:32)
-                            .modifier(GlassSelection(selected:selection==shape))
-                            .padding(3).frame(minHeight:44).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                    .background(Color.secondary.opacity(0.09),in:Capsule())
-                    .accessibilityAddTraits(selection==shape ? .isSelected:[])
+                if !preferred.isEmpty{
+                    GlassSegments(title:"Formatos rápidos",selection:$selection,options:preferred.map{($0.capitalized,$0)},showsTitle:false)
                 }
                 if !others.isEmpty{
                     Menu{
                         ForEach(others,id:\.self){shape in
                             Button{selection=shape}label:{
-                                if selection==shape{Label(shape.capitalized,systemImage:"checkmark")}else{Text(shape.capitalized)}
+                                if selection==shape{Label(shape.capitalized,systemImage:"checkmark")}
+                                else{Text(shape.capitalized)}
                             }
                         }
                         Button("Não informar"){selection=""}
                     }label:{
-                        HStack(spacing:3){
-                            Text(others.contains(selection) ? selection.capitalized:"Outros").lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                            Image(systemName:"chevron.down").font(.caption2)
-                        }.font(.subheadline).frame(maxWidth:.infinity,minHeight:32)
-                        .modifier(GlassSelection(selected:others.contains(selection)))
-                        .padding(3).frame(minHeight:44).contentShape(Rectangle())
-                    }.buttonStyle(.plain).background(Color.secondary.opacity(0.09),in:Capsule())
+                        HStack(spacing:4){
+                            Text(others.contains(selection) ? selection.capitalized:"Outros")
+                                .lineLimit(typeSize.isAccessibilitySize ? nil:1)
+                            Image(systemName:"chevron.down").font(.caption)
+                        }.font(.subheadline).frame(minHeight:44).contentShape(Rectangle())
+                    }.buttonStyle(.borderless)
                     .accessibilityLabel("Outros formatos")
-                    .accessibilityValue(others.contains(selection) ? selection.capitalized : "Nenhum dos outros formatos selecionado")
+                    .accessibilityValue(others.contains(selection) ? selection.capitalized:"Nenhum dos outros formatos selecionado")
                 }
             }
             if shapes.isEmpty{Text("Cadastre formatos em Editar catálogo.").font(.footnote).foregroundStyle(.secondary)}
-        }.sensoryFeedback(.selection,trigger:selection)
+        }
     }
 }

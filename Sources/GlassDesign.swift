@@ -22,64 +22,89 @@ struct GlassSelection: ViewModifier {
     }
 }
 
-struct GlassSegments<Value: Hashable>: View {
-    let title: String
-    @Binding var selection: Value
-    let options: [(String, Value)]
+// Use UIKit's public segmented control. Its native glass, gesture tracking,
+// selection movement and feedback are entirely owned by the system.
+final class NativeSegmentControl:UISegmentedControl{
+    private var titles:[String]=[]
+    var onSelection:((Int)->Void)?
+    override init(frame:CGRect){
+        super.init(frame:frame)
+        isMomentary=false
+        addTarget(self,action:#selector(changed),for:.valueChanged)
+    }
+    required init?(coder:NSCoder){fatalError("init(coder:)")}
+    func configure(_ options:[String]){
+        guard titles != options,!isTracking else{return}
+        titles=options
+        removeAllSegments()
+        for (index,title) in options.enumerated(){insertSegment(withTitle:title,at:index,animated:false)}
+    }
+    func synchronize(_ index:Int){
+        guard !isTracking,selectedSegmentIndex != index else{return}
+        selectedSegmentIndex=index
+    }
+    @objc private func changed(){
+        let index=selectedSegmentIndex
+        guard (0..<numberOfSegments).contains(index) else{return}
+        onSelection?(index)
+    }
+}
+struct NativeSegments<Value:Hashable>:UIViewRepresentable{
+    let title:String
+    @Binding var selection:Value
+    let options:[(String,Value)]
+    func makeUIView(context:Context)->NativeSegmentControl{
+        let control=NativeSegmentControl(frame:.zero)
+        control.setContentHuggingPriority(.defaultLow,for:.horizontal)
+        control.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
+        return control
+    }
+    func updateUIView(_ control:NativeSegmentControl,context:Context){
+        let values=options.map{$0.1}
+        let binding=$selection
+        control.accessibilityLabel=title
+        control.configure(options.map{$0.0})
+        control.onSelection={index in
+            guard values.indices.contains(index),binding.wrappedValue != values[index] else{return}
+            binding.wrappedValue=values[index]
+        }
+        control.synchronize(values.firstIndex(of:selection) ?? UISegmentedControl.noSegment)
+    }
+}
+struct GlassSegments<Value:Hashable>:View{
+    let title:String
+    @Binding var selection:Value
+    let options:[(String,Value)]
     var showsTitle=true
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var layout: AnyLayout {
-        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 4))
-    }
-    private var segments: some View {
-        layout {
-            ForEach(options.indices, id: \.self) { index in
-                let option = options[index]
-                let selected = selection == option.1
-                Button {
-                    guard !selected else { return }
-                    selection = option.1
-                } label: {
-                    Text(option.0)
-                        .font(.subheadline.weight(selected ? .semibold : .medium))
-                        .foregroundStyle(selected ? Color.primary : Color.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? 44 : 30)
-                        .contentShape(Capsule())
-                        .modifier(GlassSelection(selected: selected))
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+    var body:some View{
+        VStack(alignment:.leading,spacing:4){
+            if showsTitle{
+                Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if typeSize.isAccessibilitySize{
+                // Preserve readable labels instead of squeezing them into a
+                // horizontal control at accessibility text sizes.
+                VStack(alignment:.leading,spacing:0){
+                    ForEach(options.indices,id:\.self){index in
+                        Button{selection=options[index].1}label:{
+                            HStack{
+                                Text(options[index].0).foregroundStyle(.primary)
+                                Spacer()
+                                if selection==options[index].1{
+                                    Image(systemName:"checkmark").foregroundStyle(Color.accentColor)
+                                }
+                            }.frame(minHeight:44).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                         .accessibilityAddTraits(selection==options[index].1 ? .isSelected:[])
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
+            }else{
+                NativeSegments(title:title,selection:$selection,options:options)
+                    .frame(minHeight:44)
             }
         }
-        .padding(3)
-        .background {
-            if typeSize.isAccessibilitySize {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(uiColor: .tertiarySystemFill))
-            } else {
-                Capsule().fill(Color(uiColor: .tertiarySystemFill)).frame(height:36)
-            }
-        }
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if showsTitle{Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)}
-            if #available(iOS 26.0, *) {
-                GlassEffectContainer(spacing: 4) { segments }
-            } else {
-                segments
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selection)
-        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
